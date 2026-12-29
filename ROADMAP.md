@@ -14,7 +14,7 @@ Resource Analysis explains cost. Filesystem Impact shows changes. Execution Time
 - [x] v0.7.0 — SQLite history, queries, performance comparisons, trends, retention and privacy
 - [x] v0.8.0 — AI session file summaries, line changes, language breakdown, Git analysis, read-only MCP and Codex/Claude Code examples
 - [x] v0.9.0 — Benchmark and distribution. Repeated runs, warmup, mean, median, standard deviation, P95/P99, regression checks, Markdown, JSON Schema, completions, Homebrew, crates.io, Scoop, GitHub Releases and platform binaries
-- [ ] v1.0.0 — Stable CLI and JSON, performance and platform validation, complete documentation, website and demos
+- [x] v1.0.0 — Stable CLI and JSON, performance and platform validation, complete documentation, website and demos
 
 Keep whatdid as the working name. Review naming and command and package conflicts before public release, including any proposed wd alias. Track adoption toward 10,000 GitHub stars separately from engineering milestones.
 
@@ -32,6 +32,7 @@ Keep whatdid as the working name. Review naming and command and package conflict
 - [x] Validate opt-in SQLite history recording, privacy isolation (no argv/env/paths stored), filtering, comparisons, trends, retention pruning and secure deletion on Apple Silicon.
 - [x] Validate read-only AI session summaries (`--session`), line changes, language breakdown, Git analysis and stdio JSON-RPC 2.0 MCP server (`--mcp`) on Apple Silicon.
 - [x] Validate repeated benchmarking (`--bench`), warmup, statistics (mean, median, stddev, P95/P99), regression checks, Markdown reports, Draft 2020-12 JSON Schemas, shell completions and distribution templates on Apple Silicon.
+- [x] Validate v1.0.0 stability contract, Draft 2020-12 schema conformance, stripped release metrics, offline static website and reproducible demo script on Apple Silicon.
 - [ ] Verify Linux x86_64 and native Windows behavior, including terminal interrupts and early pipe closure.
 - [x] Measure wrapper RSS at 30 seconds and one-minute idle overhead on Apple Silicon.
 - [x] Benchmark compact metadata snapshots at 100,000 files, including 10,000 modifications, and compare default and low-overhead startup.

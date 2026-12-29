@@ -1,5 +1,18 @@
 # Performance goals
 
+## 1.0.0 release measurements
+
+Apple Silicon macOS (arm64), Rust 1.100.1, stripped release profile (`lto = "thin"`, `strip = true`, bundled SQLite 3). Binary size: **4,705,232 bytes** (~4.49 MiB, zero runtime network or external SQLite library dependencies).
+
+Measured with `target/release/whatdid --bench --runs 10 --warmup 2`:
+
+| Workload | Median wall | Mean wall | StdDev | P95 wall | P99 wall | Median CPU | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `/usr/bin/true` (default) | 1.17 ms | 1.30 ms | 434.6 us | 1.99 ms | 2.32 ms | 848.0 us | 1.03 MiB |
+| `/usr/bin/true` (`--low-overhead`) | 1.42 ms | 1.39 ms | 340.0 us | 1.82 ms | 1.93 ms | 1.05 ms | 1.03 MiB |
+
+These values are local warm-cache observations on Apple Silicon and are reported separately from cross-platform performance goals.
+
 ## 0.6.1 metadata follow-up
 
 The baseline for this section is the initial 0.6.1 commit dea3cc1. Both builds used the same stripped release profile, macOS 27.3.1 arm64, Apple M3 Pro, Rust 1.100.1 and Python 3.14.3. The release binary grew from 2,472,256 to 2,505,920 bytes. Reproduce with the original executable saved separately before rebuilding.

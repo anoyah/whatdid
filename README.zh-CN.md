@@ -4,7 +4,7 @@
 
 Understand what happens when you run a command.
 
-终端里的开发者工具，帮你看清一条命令运行时发生了什么。[English](README.md)
+终端里的开发者工具，帮你看清一条命令运行时发生了什么。[English](README.md) · [命令行](docs/CLI.md) · [稳定性契约](docs/STABILITY.md) · [AI 与 MCP](docs/AI.md) · [分发模板](docs/DISTRIBUTION.md) · [路线图](ROADMAP.md)
 
 ## 产品方向
 

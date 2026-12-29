@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 — Unreleased
+
+- Establish the v1.0 SemVer stability contract for CLI flags, exit codes, Draft 2020-12 JSON Schemas and privacy guarantees ([docs/STABILITY.md](docs/STABILITY.md)).
+- Add schema conformance, version and exit-code contract tests in `crates/whatdid-cli/tests/contract.rs`.
+- Add a zero-JS, zero-external-request static documentation website (`website/index.html`, `website/style.css`) with CSS-only interactive feature tabs and automatic light/dark theming.
+- Add a reproducible end-to-end demo script (`docs/demos/run-demos.sh`) covering all core workflows.
+- Record stripped release build size (`4,705,232 bytes`, including bundled SQLite 3) and `/usr/bin/true` benchmark measurements on Apple Silicon in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
 ## 0.9.0 — Unreleased
 
 - Add repeated benchmarking (`--bench`, `--runs N`, `--warmup N`) with mean, median, sample standard deviation, min, max, P95 and P99 statistics across wall time, CPU time and peak RSS.

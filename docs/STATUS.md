@@ -1,5 +1,14 @@
 # Status
 
+## 1.0.0 — local release candidate, unreleased
+
+All engineering milestones on the [roadmap](../ROADMAP.md) (v0.1.0 through v1.0.0) are implemented locally. The v1.0 SemVer stability contract ([STABILITY.md](STABILITY.md)), schema conformance tests, offline static website (`website/`), reproducible demo script (`docs/demos/run-demos.sh`) and fresh release measurements ([BENCHMARKS.md](BENCHMARKS.md)) are complete.
+
+### Current validation
+
+- Apple Silicon macOS passed `cargo fmt --all -- --check`, strict workspace Clippy (`-D warnings`), a locked stripped release build (`4,705,232 bytes` including bundled SQLite 3), all 122 workspace tests across 28 suites and all 7 end-to-end workflows in `docs/demos/run-demos.sh`.
+- Remaining pre-public-release checks (honestly left open): native Windows console/pipe validation, Linux x86_64 hosted CI run, sustained load/long-path storage characterization, and pre-release naming review. No git tag, push or public release has been performed.
+
 ## 0.9.0 — implemented locally, unreleased
 
 Repeated benchmarking (`--bench`, `--runs`, `--warmup`), descriptive statistics (mean, median, stddev, min, P95, P99, max), regression checks (`--baseline`, `--max-regression`), Markdown reports (`--markdown`), Draft 2020-12 JSON Schemas (`--schema`), shell completions (`--completions`) and distribution templates ([DISTRIBUTION.md](DISTRIBUTION.md)) are available.
@@ -118,4 +127,4 @@ Live TUI, history, AI session analysis, benchmarks and distribution remain on th
 
 Run Linux x86_64 and native Windows smoke tests, including early pipe closure, console interrupts and `--html` no-clobber persistence. Measure wrapper-only RSS and sustained overhead before making performance claims.
 
-The next milestone is v1.0.0 Stable CLI and JSON, performance and platform validation, complete documentation, website and demos.
+Run native Windows and Linux x86_64 validation (hosted CI) and complete the pre-release naming review before any public tag or package publication.

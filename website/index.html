@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>whatdid — DevTools for your terminal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="badge">v1.0.0 · Local-first · MIT / Apache-2.0</div>
+      <h1>whatdid</h1>
+      <p class="tagline"><strong>DevTools for your terminal.</strong> Understand what happens when you run a command.</p>
+      <p class="sub">Single binary. Zero telemetry. No daemon, no cloud, no hidden shell. Never persists command arguments or environment variables.</p>
+      <div class="install">
+        <code>whatdid cargo build</code>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="pillars">
+      <article class="card">
+        <h2>Resource Analysis</h2>
+        <p>Wall time, user/system CPU, peak RSS, OS I/O counters, adaptive sampling and Unicode/ASCII sparklines. Use <code>--low-overhead</code> for final accounting only.</p>
+      </article>
+      <article class="card">
+        <h2>Filesystem Impact</h2>
+        <p>Scoped before/after snapshots with nested <code>.gitignore</code>, exclusions, BLAKE3 hashes, bounded unified text diffs and directory folding.</p>
+      </article>
+      <article class="card">
+        <h2>Execution Timeline</h2>
+        <p>Sampled process trees, overlapping spans, peak concurrency, aggregate counters and the three longest observed child spans.</p>
+      </article>
+      <article class="card">
+        <h2>Visual Reports</h2>
+        <p>Adaptive terminal summaries, zero-JS offline HTML reports (<code>--html</code>), Markdown tables (<code>--markdown</code>) and a live alternate-screen TUI (<code>--live</code>).</p>
+      </article>
+      <article class="card">
+        <h2>SQLite History</h2>
+        <p>Opt-in local SQLite history (<code>--record</code>) with queries, run comparisons, trend sparklines, retention pruning and <code>0600</code> privacy.</p>
+      </article>
+      <article class="card">
+        <h2>AI &amp; Read-Only MCP</h2>
+        <p>Git status, line changes and language breakdown (<code>--session</code>), plus a zero-network stdio JSON-RPC 2.0 MCP server (<code>--mcp</code>) for Codex &amp; Claude Code.</p>
+      </article>
+    </section>
+
+    <section class="demos">
+      <h2>Interactive Tour</h2>
+      <div class="tabs">
+        <input type="radio" name="demo" id="tab-res" checked>
+        <input type="radio" name="demo" id="tab-proc">
+        <input type="radio" name="demo" id="tab-files">
+        <input type="radio" name="demo" id="tab-hist">
+        <input type="radio" name="demo" id="tab-bench">
+        <input type="radio" name="demo" id="tab-ai">
+
+        <nav class="tab-bar" aria-label="Feature demos">
+          <label for="tab-res">Resources</label>
+          <label for="tab-proc">Timeline</label>
+          <label for="tab-files">Files</label>
+          <label for="tab-hist">History</label>
+          <label for="tab-bench">Benchmark</label>
+          <label for="tab-ai">AI &amp; MCP</label>
+        </nav>
+
+        <div class="panel panel-res">
+<pre><code>$ whatdid cargo build
+✓ whatdid  exit 0
+Wall 1.341 s  ·  User 530.27 ms  ·  System 25.81 ms  ·  Peak RSS 54.89 MiB
+Avg CPU 41.5%  ·  Read 2.00 MiB  ·  Write 40.00 MiB
+CPU      ▇▄▂▇▁▅▄▂▇▁▅▄
+RSS      ▄▄▅▅▅▆▆▇▇▇██
+Read/s   █▁▁▁▁▁▁▁▁▁▁▁
+Write/s  █▁█▁▁█▁█▁▁█▁</code></pre>
+        </div>
+
+        <div class="panel panel-proc">
+<pre><code>$ whatdid --processes -- sh -c 'sleep .3 &amp; (sleep .65; sleep .2) &amp; wait'
+Processes  5 observed  /  4 concurrent (sampled)
+bash [75941]                       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  964.54 ms
+├─ sleep [75942]                   ···━━━━━━━━━━━━━·················· ~338.60 ms
+└─ bash [75943]                    ···━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ~867.83 ms
+   ├─ sleep [75944]                ···━━━━━━━━━━━━━━━━━━━━━━━━━······ ~671.55 ms
+   └─ sleep [75947]                ···························━━━━━━━ ~196.28 ms</code></pre>
+        </div>
+
+        <div class="panel panel-files">
+<pre><code>$ whatdid --files -- cargo build
+Files  .  ·  +7  ~1  -1  ·  +1 B
+~ a.txt                         0 B
++ added                        +6 B
+- old                          -5 B
+▸ build/ (6 files)              0 B</code></pre>
+        </div>
+
+        <div class="panel panel-hist">
+<pre><code>$ whatdid --history
+History | 2 runs
+   ID  STATUS  TARGET                WALL      CPU         RSS  WHEN
+#2     ok      sh [demo]        110.91 ms     4.0%    1.00 MiB  2026-12-29 14:01
+#1     ok      sh [demo]         62.34 ms     7.5%    1.00 MiB  2026-12-29 14:01
+
+$ whatdid --compare 1..2
+Compare #1 -&gt; #2
+METRIC                  BASELINE        TARGET         DELTA     CHANGE
+Wall                    62.34 ms     110.91 ms     +48.57 ms     +77.9%
+CPU Total                4.71 ms       4.45 ms     -254.0 us      -5.4%
+Avg CPU                     7.5%          4.0%       -3.5 pp     -46.8%</code></pre>
+        </div>
+
+        <div class="panel panel-bench">
+<pre><code>$ whatdid --bench --runs 4 --warmup 1 -- sh -c 'sleep 0.02'
+OK Benchmark | 4 runs (4 ok) | warmup 1
+METRIC         MEAN    MEDIAN    STDDEV       MIN       P95       P99
+Wall       31.47 ms  32.17 ms   2.08 ms  28.41 ms  32.97 ms  33.08 ms
+CPU Total   4.86 ms   4.70 ms  402.3 us   4.59 ms   5.35 ms   5.44 ms
+Peak RSS   1.05 MiB  1.05 MiB       0 B  1.05 MiB  1.05 MiB  1.05 MiB
+Runs      @@@#</code></pre>
+        </div>
+
+        <div class="panel panel-ai">
+<pre><code>$ whatdid --session
+Session | 2 files | +4 -1
+Git  main (5e6461e) | dirty | staged 0  unstaged 1  untracked 1
+Languages
+  Rust          ####################   1f  +2     -1
+  Markdown      #############          1f  +2     -0
+
+$ whatdid --mcp --root .
+# Strictly read-only JSON-RPC 2.0 MCP server for Codex CLI &amp; Claude Code</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="principles">
+      <h2>Design principles</h2>
+      <ul>
+        <li><strong>Honest measurements.</strong> Missing counters are explicit (<code>N/A</code> / <code>null</code>). Snapshots never imply authorship or causation.</li>
+        <li><strong>Privacy by default.</strong> Command arguments and environment variables are never persisted in reports, HTML, SQLite or MCP.</li>
+        <li><strong>Local &amp; fast.</strong> No background daemon, no network dependency, no implicit shell invocation.</li>
+        <li><strong>Stable v1.0 contract.</strong> Draft 2020-12 JSON Schemas shipped inline via <code>whatdid --schema</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <span>whatdid v1.0.0 · Dual licensed under MIT OR Apache-2.0</span>
+    </div>
+  </footer>
+</body>
+</html>
