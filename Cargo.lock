@@ -724,7 +724,7 @@ dependencies = [
 
 [[package]]
 name = "whatdid-cli"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -738,18 +738,19 @@ dependencies = [
  "whatdid-process",
  "whatdid-report",
  "whatdid-runner",
+ "whatdid-session",
 ]
 
 [[package]]
 name = "whatdid-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "whatdid-fs"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "blake3",
  "ignore",
@@ -761,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "whatdid-history"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "rusqlite",
  "tempfile",
@@ -771,14 +772,14 @@ dependencies = [
 
 [[package]]
 name = "whatdid-monitor"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "whatdid-core",
 ]
 
 [[package]]
 name = "whatdid-platform"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "libc",
  "mach2",
@@ -790,14 +791,14 @@ dependencies = [
 
 [[package]]
 name = "whatdid-process"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "whatdid-core",
 ]
 
 [[package]]
 name = "whatdid-report"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde_json",
  "unicode-width",
@@ -806,13 +807,22 @@ dependencies = [
 
 [[package]]
 name = "whatdid-runner"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "thiserror",
  "whatdid-core",
  "whatdid-monitor",
  "whatdid-platform",
  "whatdid-process",
+]
+
+[[package]]
+name = "whatdid-session"
+version = "0.8.0"
+dependencies = [
+ "tempfile",
+ "thiserror",
+ "whatdid-core",
 ]
 
 [[package]]

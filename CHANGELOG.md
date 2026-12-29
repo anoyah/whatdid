@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — Unreleased
+
+- Add `whatdid-session` for read-only AI session summaries (`--session [--root DIR] [--json]`), Git working tree analysis (branch, HEAD short hash, staged/unstaged/untracked/conflict counts), per-file line additions/removals and language breakdown.
+- Add `whatdid_session` portable types in `whatdid-core::session` and width-adaptive terminal/JSON rendering in `whatdid-report::session`.
+- Add a strictly read-only, zero-network stdio JSON-RPC 2.0 MCP server (`--mcp [--root DIR] [--history-db PATH]`) exposing 6 read-only tools over session/Git analysis and local SQLite history, each annotated with `readOnlyHint: true`.
+- Add Codex CLI and Claude Code integration examples in [docs/AI.md](docs/AI.md).
+
 ## 0.7.0 — Unreleased
 
 - Add `whatdid-history` with opt-in local SQLite storage (`--record`, `--tag NAME`, `--private`, `--history-db PATH` / `WHATDID_HISTORY_DB`). Zero side effects when `--record` is omitted.

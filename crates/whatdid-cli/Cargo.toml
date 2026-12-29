@@ -19,6 +19,8 @@ whatdid-report = { path = "../whatdid-report" }
 whatdid-platform = { path = "../whatdid-platform" }
 whatdid-fs = { path = "../whatdid-fs" }
 whatdid-history = { path = "../whatdid-history" }
+whatdid-session = { path = "../whatdid-session" }
+serde_json.workspace = true
 
 tempfile = "3"
 

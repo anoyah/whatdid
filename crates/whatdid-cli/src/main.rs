@@ -1,5 +1,6 @@
 mod history;
 mod live;
+mod mcp;
 
 use clap::{Parser, ValueEnum};
 use std::{
@@ -131,13 +132,20 @@ struct Args {
     /// Retention age limit in days (for --prune or auto-prune with --record)
     #[arg(long, value_name = "DAYS")]
     keep_days: Option<u64>,
+    /// Print a read-only AI session summary (Git status, line changes, language breakdown)
+    #[arg(long, conflicts_with_all = ["command", "watch", "live", "record", "mcp"])]
+    session: bool,
+    /// Run a read-only MCP server over stdio for AI assistants
+    #[arg(long, conflicts_with_all = ["command", "watch", "live", "record", "session"])]
+    mcp: bool,
     /// Retention count limit (for --prune or auto-prune with --record)
     #[arg(long, value_name = "N")]
     keep_last: Option<usize>,
     #[arg(
         required_unless_present_any = [
             "watch", "history", "history_show", "compare",
-            "trends", "history_stats", "prune", "delete", "clear_history"
+            "trends", "history_stats", "prune", "delete", "clear_history",
+            "session", "mcp"
         ],
         trailing_var_arg = true,
         num_args = 1..,
@@ -204,6 +212,39 @@ fn execute(args: Args) -> anyhow::Result<i32> {
         json: args.json,
         ascii: args.ascii,
     };
+    if args.mcp {
+        let root_path = args.root.as_deref().unwrap_or(Path::new("."));
+        return Ok(mcp::serve(root_path, args.history_db.as_deref()));
+    }
+    if args.session {
+        let root_path = args.root.as_deref().unwrap_or(Path::new("."));
+        let summary = match whatdid_session::summarize_git(root_path) {
+            Ok(s) => s,
+            Err(e) => {
+                let _ = writeln!(io::stderr(), "whatdid: cannot summarize session: {e}");
+                return Ok(2);
+            }
+        };
+        let out = if args.json {
+            writeln!(io::stdout(), "{}", whatdid_report::session::json(&summary)?)
+        } else {
+            let tty =
+                io::stdout().is_terminal() && std::env::var_os("TERM").is_none_or(|s| s != "dumb");
+            let color = tty && std::env::var_os("NO_COLOR").is_none();
+            let width = whatdid_platform::width().unwrap_or(100);
+            let ascii = args.ascii || !tty;
+            writeln!(
+                io::stdout(),
+                "{}",
+                whatdid_report::session::render(&summary, width, ascii, color)
+            )
+        };
+        if let Err(e) = out {
+            let _ = writeln!(io::stderr(), "whatdid: cannot write session summary: {e}");
+            return Ok(125);
+        }
+        return Ok(0);
+    }
     if history_opts.any_action() {
         let tty =
             io::stdout().is_terminal() && std::env::var_os("TERM").is_none_or(|s| s != "dumb");

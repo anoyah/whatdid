@@ -3,6 +3,7 @@ mod files;
 pub mod history;
 pub mod html;
 pub mod live;
+pub mod session;
 mod text;
 mod timeline;
 

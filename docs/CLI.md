@@ -27,6 +27,18 @@ Wall time includes process launch and waiting. User and System are CPU durations
 
 On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
 
+## AI session summaries and read-only MCP
+
+```sh
+whatdid --session
+whatdid --session --root /path/to/repo --json
+whatdid --mcp --root /path/to/repo --history-db /path/to/history.db
+```
+
+`--session` performs read-only Git inspection (never invokes a shell or mutates the index) and reports branch, short HEAD commit, dirty/staged/unstaged/untracked counts, per-file line additions/removals and a language breakdown. Outside a Git repository it exits with status `2`.
+
+`--mcp` starts a newline-delimited JSON-RPC 2.0 MCP server over stdio exposing strictly read-only tools (`whatdid_session_summary`, `whatdid_history_list`, `whatdid_history_show`, `whatdid_history_compare`, `whatdid_history_trends`, `whatdid_history_stats`). See [AI and MCP integration](AI.md) for Claude Code and Codex CLI configuration examples.
+
 ## History, comparisons and trends
 
 History storage is strictly opt-in. Normal `whatdid` runs do not create or modify any database file unless `--record` is specified.

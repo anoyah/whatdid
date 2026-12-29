@@ -1,5 +1,15 @@
 # Status
 
+## 0.8.0 — implemented locally, unreleased
+
+Read-only AI session summaries (`--session`), line changes, language breakdown, Git analysis (`whatdid-session`) and a stdio JSON-RPC 2.0 read-only MCP server (`--mcp`) with Codex CLI and Claude Code examples ([AI.md](AI.md)) are available.
+
+### Current validation
+
+- Apple Silicon macOS passed `cargo fmt --all -- --check`, strict workspace Clippy (`-D warnings`) and all 108 workspace tests across 26 suites (including `whatdid-session` unit tests, `whatdid-report::session` tests and end-to-end `--session` / `--mcp` integration tests in `crates/whatdid-cli/tests/session.rs`).
+- Smoke-tested `./target/debug/whatdid --session` and `--session --ascii` against the live repository.
+- Linux x86_64 and native Windows runtime checks remain pending. Hosted CI was not triggered.
+
 ## 0.7.0 — implemented locally, unreleased
 
 Opt-in local SQLite history (`whatdid-history`), queries, performance comparisons, trend reports, retention pruning and privacy controls are available. Default invocations remain completely side-effect free and do not create or touch a history database unless `--record` (or a history query flag) is passed.
@@ -98,4 +108,4 @@ Live TUI, history, AI session analysis, benchmarks and distribution remain on th
 
 Run Linux x86_64 and native Windows smoke tests, including early pipe closure, console interrupts and `--html` no-clobber persistence. Measure wrapper-only RSS and sustained overhead before making performance claims.
 
-The next milestone is v0.8.0 AI session file summaries, line changes, language breakdown, Git analysis, read-only MCP and Codex/Claude Code examples.
+The next milestone is v0.9.0 Benchmark and distribution (repeated runs, warmup, statistics, regression checks, Markdown, JSON Schema, completions and packaging).

@@ -14,6 +14,10 @@ At the CLI boundary a leading program or explicit separator followed by a comman
 
 Resource Analysis, Filesystem Impact and Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History, comparisons and trends live in `whatdid-history` (v0.7).
 
+## AI session summaries and read-only MCP
+
+`whatdid-core::session` defines portable session summary, line-change, language and Git analysis types. `whatdid-session` performs read-only Git inspection (`git -C root --no-optional-locks ...` with explicit argv, zero shell) and unified-diff line counting plus extension/filename language classification. `whatdid-report::session` owns terminal and JSON rendering. `whatdid-cli::mcp` implements a minimal, zero-network, strictly read-only stdio JSON-RPC 2.0 MCP server scoped to the configured `--root` and optional `--history-db`.
+
 ## Local SQLite history
 
 `whatdid-core::history` defines portable history record, query, comparison, trend, stats and retention types with zero storage dependencies. `whatdid-history` owns the bundled SQLite database (`rusqlite` with `bundled`, `WAL`, `busy_timeout = 5000`, `secure_delete = ON`, `PRAGMA user_version = 1`). Big counters (`elapsed_ns`, `io_elapsed_ns`, `files_delta_bytes`) are stored as exact decimal strings so `u128`/`i128` never truncate. Arguments, environment variables, working directories, file paths, hashes and diffs are excluded by schema design. `whatdid-report::history` owns both width-adaptive terminal tables/sparklines and JSON serialization. `whatdid-cli::history` handles CLI option dispatch and default platform database paths.

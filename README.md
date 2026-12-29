@@ -35,6 +35,16 @@ whatdid --all --diff --html report.html -- cargo test
 
 By default the summary goes to stderr so stdout remains pipeable. JSON reserves stdout and directs both child streams to stderr. The child keeps its exit code. Arguments and environment are omitted from reports. Child output may still contain secrets.
 
+## AI session summaries and read-only MCP
+
+```sh
+whatdid --session
+whatdid --session --json
+whatdid --mcp --root .
+```
+
+`--session` summarizes Git status, per-file line changes and language breakdown read-only. `--mcp` exposes 6 strictly read-only tools over stdio JSON-RPC 2.0 for AI assistants. See [Claude Code and Codex CLI examples](docs/AI.md).
+
 ## Local history, comparisons and trends
 
 ```sh

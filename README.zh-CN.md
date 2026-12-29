@@ -30,6 +30,16 @@ whatdid --all --diff --html report.html -- cargo test
 
 默认摘要写入 stderr，保留 stdout 管道和命令退出码。JSON 模式独占 stdout，子命令的两路输出都写入 stderr。报告不含命令参数和环境变量，子命令自身仍可能输出敏感信息。支持 NO_COLOR。缺失指标显示 N/A 或 null。
 
+## AI 会话摘要与只读 MCP
+
+```sh
+whatdid --session
+whatdid --session --json
+whatdid --mcp --root .
+```
+
+`--session` 以只读方式汇总 Git 工作区状态、逐文件行数增删及语言分布。`--mcp` 通过标准输入/输出（JSON-RPC 2.0）提供 6 个严格只读工具供 AI 助手调用。Claude Code 与 Codex CLI 配置示例见 [docs/AI.md](docs/AI.md)。
+
 ## 本地历史、性能对比与趋势分析
 
 ```sh
