@@ -35,6 +35,18 @@ whatdid --all --diff --html report.html -- cargo test
 
 By default the summary goes to stderr so stdout remains pipeable. JSON reserves stdout and directs both child streams to stderr. The child keeps its exit code. Arguments and environment are omitted from reports. Child output may still contain secrets.
 
+## Benchmarking, Markdown, schemas and completions
+
+```sh
+whatdid --bench --runs 10 --warmup 2 -- cargo build --release
+whatdid --bench --baseline baseline.json --max-regression 10 -- cargo test
+whatdid --bench --markdown -- cargo test > bench.md
+whatdid --schema report > report.schema.json
+whatdid --completions zsh > _whatdid
+```
+
+Distribution templates for Homebrew, Scoop, crates.io and GitHub Releases are documented in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+
 ## AI session summaries and read-only MCP
 
 ```sh

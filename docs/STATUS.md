@@ -1,5 +1,15 @@
 # Status
 
+## 0.9.0 — implemented locally, unreleased
+
+Repeated benchmarking (`--bench`, `--runs`, `--warmup`), descriptive statistics (mean, median, stddev, min, P95, P99, max), regression checks (`--baseline`, `--max-regression`), Markdown reports (`--markdown`), Draft 2020-12 JSON Schemas (`--schema`), shell completions (`--completions`) and distribution templates ([DISTRIBUTION.md](DISTRIBUTION.md)) are available.
+
+### Current validation
+
+- Apple Silicon macOS passed `cargo fmt --all -- --check`, strict workspace Clippy (`-D warnings`) and all 119 workspace tests across 27 suites (including `whatdid-core::bench`, `whatdid-report::bench`, `whatdid-report::markdown`, `whatdid-report::schema` and end-to-end CLI tests in `crates/whatdid-cli/tests/bench.rs`).
+- Smoke-tested `./target/debug/whatdid --bench` and `--bench --markdown` and tightened the 80-column terminal table so all 7 columns (`METRIC`, `MEAN`, `MEDIAN`, `STDDEV`, `MIN`, `P95`, `P99`) display cleanly without truncation.
+- Distribution workflows and manifests are local templates only; nothing was tagged, pushed or published. Linux x86_64 and native Windows runtime checks remain pending.
+
 ## 0.8.0 — implemented locally, unreleased
 
 Read-only AI session summaries (`--session`), line changes, language breakdown, Git analysis (`whatdid-session`) and a stdio JSON-RPC 2.0 read-only MCP server (`--mcp`) with Codex CLI and Claude Code examples ([AI.md](AI.md)) are available.
@@ -108,4 +118,4 @@ Live TUI, history, AI session analysis, benchmarks and distribution remain on th
 
 Run Linux x86_64 and native Windows smoke tests, including early pipe closure, console interrupts and `--html` no-clobber persistence. Measure wrapper-only RSS and sustained overhead before making performance claims.
 
-The next milestone is v0.9.0 Benchmark and distribution (repeated runs, warmup, statistics, regression checks, Markdown, JSON Schema, completions and packaging).
+The next milestone is v1.0.0 Stable CLI and JSON, performance and platform validation, complete documentation, website and demos.

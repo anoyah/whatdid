@@ -30,6 +30,18 @@ whatdid --all --diff --html report.html -- cargo test
 
 默认摘要写入 stderr，保留 stdout 管道和命令退出码。JSON 模式独占 stdout，子命令的两路输出都写入 stderr。报告不含命令参数和环境变量，子命令自身仍可能输出敏感信息。支持 NO_COLOR。缺失指标显示 N/A 或 null。
 
+## 基准测试、Markdown、JSON Schema 与自动补全
+
+```sh
+whatdid --bench --runs 10 --warmup 2 -- cargo build --release
+whatdid --bench --baseline baseline.json --max-regression 10 -- cargo test
+whatdid --bench --markdown -- cargo test > bench.md
+whatdid --schema report > report.schema.json
+whatdid --completions zsh > _whatdid
+```
+
+Homebrew、Scoop、crates.io 与 GitHub Releases 分发模板详见 [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)。
+
 ## AI 会话摘要与只读 MCP
 
 ```sh

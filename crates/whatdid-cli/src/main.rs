@@ -1,8 +1,10 @@
+mod bench;
+mod completions;
 mod history;
 mod live;
 mod mcp;
 
-use clap::{Parser, ValueEnum};
+use clap::{CommandFactory, Parser, ValueEnum};
 use std::{
     ffi::OsString,
     io::{self, IsTerminal, Write},
@@ -138,6 +140,30 @@ struct Args {
     /// Run a read-only MCP server over stdio for AI assistants
     #[arg(long, conflicts_with_all = ["command", "watch", "live", "record", "session"])]
     mcp: bool,
+    /// Render output as GitHub-flavored Markdown
+    #[arg(long, conflicts_with_all = ["json", "live", "watch", "mcp"])]
+    markdown: bool,
+    /// Run repeated benchmark iterations with warmup and statistics
+    #[arg(long, conflicts_with_all = ["live", "watch", "session", "mcp"])]
+    bench: bool,
+    /// Number of measured benchmark iterations (with --bench, default 5)
+    #[arg(long, value_name = "N", default_value_t = 5)]
+    runs: usize,
+    /// Number of unmeasured warmup iterations (with --bench, default 1)
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    warmup: usize,
+    /// Compare benchmark median wall time against a baseline JSON report
+    #[arg(long, value_name = "PATH", requires = "bench")]
+    baseline: Option<PathBuf>,
+    /// Maximum allowed median wall-time regression percentage (default 10.0)
+    #[arg(long, value_name = "PCT", default_value_t = 10.0)]
+    max_regression: f64,
+    /// Print JSON Schema (Draft 2020-12) for report, benchmark, history or session
+    #[arg(long, value_name = "KIND", num_args = 0..=1, default_missing_value = "report", conflicts_with_all = ["command", "watch", "live", "session", "mcp"])]
+    schema: Option<String>,
+    /// Generate shell completions (bash, zsh, fish, powershell, elvish)
+    #[arg(long, value_name = "SHELL", conflicts_with_all = ["command", "watch", "live", "session", "mcp"])]
+    completions: Option<String>,
     /// Retention count limit (for --prune or auto-prune with --record)
     #[arg(long, value_name = "N")]
     keep_last: Option<usize>,
@@ -145,7 +171,7 @@ struct Args {
         required_unless_present_any = [
             "watch", "history", "history_show", "compare",
             "trends", "history_stats", "prune", "delete", "clear_history",
-            "session", "mcp"
+            "session", "mcp", "schema", "completions"
         ],
         trailing_var_arg = true,
         num_args = 1..,
@@ -212,6 +238,82 @@ fn execute(args: Args) -> anyhow::Result<i32> {
         json: args.json,
         ascii: args.ascii,
     };
+    if let Some(kind) = &args.schema {
+        let Some(schema) = whatdid_report::schema::get(kind) else {
+            let _ = writeln!(
+                io::stderr(),
+                "whatdid: unknown schema '{kind}' (use report, benchmark, history or session)"
+            );
+            return Ok(2);
+        };
+        let _ = write!(io::stdout(), "{schema}");
+        return Ok(0);
+    }
+    if let Some(shell) = &args.completions {
+        let cmd = Args::command();
+        let Some(script) = completions::generate(shell, &cmd) else {
+            let _ = writeln!(
+                io::stderr(),
+                "whatdid: unsupported shell '{shell}' (use bash, zsh, fish, powershell or elvish)"
+            );
+            return Ok(2);
+        };
+        let _ = write!(io::stdout(), "{script}");
+        return Ok(0);
+    }
+    if args.bench {
+        whatdid_platform::install_handlers()?;
+        let cfg = bench::BenchConfig {
+            runs: args.runs,
+            warmup: args.warmup,
+            low_overhead: args.low_overhead,
+            baseline: args.baseline.as_deref(),
+            max_regression_percent: args.max_regression,
+        };
+        let report = match bench::execute(&args.command[0], &args.command[1..], &cfg) {
+            Ok(r) => r,
+            Err(e) => {
+                let _ = writeln!(io::stderr(), "whatdid: {e}");
+                return Ok(2);
+            }
+        };
+        let out = if args.json {
+            writeln!(io::stdout(), "{}", whatdid_report::bench::json(&report)?)
+        } else if args.markdown {
+            writeln!(
+                io::stdout(),
+                "{}",
+                whatdid_report::markdown::benchmark(&report)
+            )
+        } else {
+            let tty =
+                io::stdout().is_terminal() && std::env::var_os("TERM").is_none_or(|s| s != "dumb");
+            let color = tty && std::env::var_os("NO_COLOR").is_none();
+            let width = whatdid_platform::width().unwrap_or(100);
+            let ascii = args.ascii || !tty;
+            writeln!(
+                io::stdout(),
+                "{}",
+                whatdid_report::bench::render(&report, width, ascii, color)
+            )
+        };
+        if let Err(e) = out {
+            let _ = writeln!(io::stderr(), "whatdid: cannot write benchmark report: {e}");
+            return Ok(125);
+        }
+        let reg_failed = report.regression.as_ref().is_some_and(|r| !r.passed);
+        return Ok(if reg_failed {
+            1
+        } else if report.failed > 0 {
+            report
+                .samples
+                .iter()
+                .find(|s| s.exit_code != 0)
+                .map_or(1, |s| s.exit_code)
+        } else {
+            0
+        });
+    }
     if args.mcp {
         let root_path = args.root.as_deref().unwrap_or(Path::new("."));
         return Ok(mcp::serve(root_path, args.history_db.as_deref()));
@@ -320,7 +422,7 @@ fn execute(args: Args) -> anyhow::Result<i32> {
             whatdid_runner::run(
                 &args.command[0],
                 &args.command[1..],
-                args.json,
+                args.json || args.markdown,
                 args.low_overhead,
                 args.processes || args.all,
             )
@@ -384,6 +486,12 @@ fn execute(args: Args) -> anyhow::Result<i32> {
     };
     let result = if args.json {
         writeln!(io::stdout(), "{}", whatdid_report::json(&report)?)
+    } else if args.markdown {
+        writeln!(
+            io::stdout(),
+            "{}",
+            whatdid_report::markdown::report(&report)
+        )
     } else {
         let tty =
             io::stderr().is_terminal() && std::env::var_os("TERM").is_none_or(|s| s != "dumb");

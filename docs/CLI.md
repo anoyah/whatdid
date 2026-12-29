@@ -27,6 +27,22 @@ Wall time includes process launch and waiting. User and System are CPU durations
 
 On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
 
+## Benchmarking, Markdown, schemas and completions
+
+```sh
+whatdid --bench --runs 10 --warmup 2 -- cargo build --release
+whatdid --bench --json -- cargo test > baseline.json
+whatdid --bench --baseline baseline.json --max-regression 10 -- cargo test
+whatdid --bench --markdown -- cargo test > bench.md
+whatdid --markdown -- git status > report.md
+whatdid --schema benchmark > benchmark.schema.json
+whatdid --completions zsh > _whatdid
+```
+
+`--bench` runs unmeasured warmup iterations followed by measured runs using the existing low-overhead-compatible runner (no shell, preserves argv and privacy). Statistics include mean, median, sample standard deviation, min, P95, P99 and max. When `--baseline` is provided, median wall time is compared against either a `BenchmarkReport` (`wall_ns.median`) or a single `Report` (`elapsed_ns`); regressions above `--max-regression` exit with status `1`.
+
+See [distribution and packaging](DISTRIBUTION.md) for Homebrew, Scoop, crates.io and GitHub Releases templates.
+
 ## AI session summaries and read-only MCP
 
 ```sh

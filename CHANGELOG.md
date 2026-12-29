@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — Unreleased
+
+- Add repeated benchmarking (`--bench`, `--runs N`, `--warmup N`) with mean, median, sample standard deviation, min, max, P95 and P99 statistics across wall time, CPU time and peak RSS.
+- Add CI regression checks (`--baseline PATH`, `--max-regression PCT`) accepting either a `BenchmarkReport` (`wall_ns.median`) or a single `Report` (`elapsed_ns`) and exiting with status `1` when exceeded.
+- Add GitHub-flavored Markdown reports (`--markdown`) for both single commands and benchmarks. In single-command mode, `--markdown` routes child stdout to stderr so stdout contains clean Markdown.
+- Add Draft 2020-12 JSON Schemas (`--schema report|benchmark|history|session`) and dynamic zero-dependency shell completions (`--completions bash|zsh|fish|powershell|elvish`).
+- Add distribution templates and release automation: `.github/workflows/release.yml`, `packaging/homebrew/whatdid.rb`, `packaging/scoop/whatdid.json`, crates.io package metadata in `crates/whatdid-cli/Cargo.toml` and [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md). Nothing has been tagged or published.
+
 ## 0.8.0 — Unreleased
 
 - Add `whatdid-session` for read-only AI session summaries (`--session [--root DIR] [--json]`), Git working tree analysis (branch, HEAD short hash, staged/unstaged/untracked/conflict counts), per-file line additions/removals and language breakdown.

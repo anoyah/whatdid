@@ -1,8 +1,11 @@
 use whatdid_core::{Report, Sample};
+pub mod bench;
 mod files;
 pub mod history;
 pub mod html;
 pub mod live;
+pub mod markdown;
+pub mod schema;
 pub mod session;
 mod text;
 mod timeline;

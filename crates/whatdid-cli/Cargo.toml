@@ -3,6 +3,10 @@ name = "whatdid-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "DevTools for your terminal. Understand what happens when you run a command."
+readme = "../../README.md"
+keywords = ["cli", "benchmark", "profiler", "devtools", "terminal"]
+categories = ["command-line-utilities", "development-tools::profiling"]
 
 [[bin]]
 name = "whatdid"

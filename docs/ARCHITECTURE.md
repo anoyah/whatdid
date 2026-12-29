@@ -14,6 +14,10 @@ At the CLI boundary a leading program or explicit separator followed by a comman
 
 Resource Analysis, Filesystem Impact and Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History, comparisons and trends live in `whatdid-history` (v0.7).
 
+## Benchmarking, Markdown, schemas and completions
+
+`whatdid-core::bench` holds portable benchmark sample, statistics (mean, median, sample stddev, linearly interpolated P95/P99) and regression check types. `whatdid-report::{bench, markdown, schema}` own terminal tables/sparklines, GitHub-flavored Markdown and Draft 2020-12 JSON Schemas. `whatdid-cli::bench` executes warmup and measured runs through `whatdid-runner`. `whatdid-cli::completions` generates shell completions directly from `clap`'s live `Command` metadata with zero extra dependencies.
+
 ## AI session summaries and read-only MCP
 
 `whatdid-core::session` defines portable session summary, line-change, language and Git analysis types. `whatdid-session` performs read-only Git inspection (`git -C root --no-optional-locks ...` with explicit argv, zero shell) and unified-diff line counting plus extension/filename language classification. `whatdid-report::session` owns terminal and JSON rendering. `whatdid-cli::mcp` implements a minimal, zero-network, strictly read-only stdio JSON-RPC 2.0 MCP server scoped to the configured `--root` and optional `--history-db`.
