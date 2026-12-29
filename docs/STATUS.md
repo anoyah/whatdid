@@ -4,6 +4,8 @@
 
 Integrated opt-in filesystem impact observation into `--bench` (`--files`, `--root`, `--exclude`, `--no-gitignore`) with backward-compatible optional JSON fields (`files_delta_bytes`, `samples[].files`), terminal/Markdown rendering and draft release notes ([RELEASE_NOTES.md](RELEASE_NOTES.md)). Both default (125 tests) and lean `--no-default-features` (47 CLI tests) builds pass strict Clippy and test suites on Apple Silicon macOS.
 
+Offline Linux ARM64 Docker validation (`rust:1.100-bookworm`, `rustc 1.100.0`, `--network none`) passed all **129 tests across 28 suites** (default, including Linux-only `/proc` and non-UTF-8 path tests and bundled SQLite 3) and all **47 tests across 10 suites** (`--no-default-features`). Linux x86_64 and native Windows remain pending.
+
 ## 1.3.0 — implemented locally, unreleased
 
 Added an interactive history browser (`whatdid --history --tui`) with `Runs`, `Detail`, `Compare` and `Trends` tabs, baseline pinning (`Space`/`p`), scrolling and clean non-TTY fallback. Default (124 tests) and lean `--no-default-features` (46 CLI tests) builds pass strict Clippy and test suites on Apple Silicon macOS.
