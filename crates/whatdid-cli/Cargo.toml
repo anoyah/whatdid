@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "DevTools for your terminal. Understand what happens when you run a command."
+repository = "https://github.com/anoyah/whatdid"
 readme = "../../README.md"
 keywords = ["cli", "benchmark", "profiler", "devtools", "terminal"]
 categories = ["command-line-utilities", "development-tools::profiling"]

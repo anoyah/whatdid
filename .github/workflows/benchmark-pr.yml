@@ -3,8 +3,10 @@
 name: Benchmark Gate
 
 on:
-  pull_request:
-    branches: ["main"]
+  workflow_dispatch:
+  # Enable once benchmarks/baseline.json is committed:
+  # pull_request:
+  #   branches: ["main"]
 
 jobs:
   benchmark:

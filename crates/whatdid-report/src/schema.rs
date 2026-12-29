@@ -11,7 +11,7 @@ pub fn get(kind: &str) -> Option<&'static str> {
 
 pub const REPORT_SCHEMA: &str = r#"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/whatdid-dev/whatdid/schemas/report.schema.json",
+  "$id": "https://github.com/anoyah/whatdid/schemas/report.schema.json",
   "title": "whatdid Report",
   "type": "object",
   "required": ["exit_code", "signal", "elapsed_ns", "user_cpu_ns", "system_cpu_ns", "peak_memory_bytes", "resources"],
@@ -55,7 +55,7 @@ pub const REPORT_SCHEMA: &str = r#"{
 
 pub const BENCHMARK_SCHEMA: &str = r##"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/whatdid-dev/whatdid/schemas/benchmark.schema.json",
+  "$id": "https://github.com/anoyah/whatdid/schemas/benchmark.schema.json",
   "title": "whatdid BenchmarkReport",
   "type": "object",
   "required": ["warmup", "runs", "succeeded", "failed", "wall_ns", "cpu_total_ns", "peak_memory_bytes", "samples"],
@@ -117,7 +117,7 @@ pub const BENCHMARK_SCHEMA: &str = r##"{
 
 pub const HISTORY_SCHEMA: &str = r#"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/whatdid-dev/whatdid/schemas/history.schema.json",
+  "$id": "https://github.com/anoyah/whatdid/schemas/history.schema.json",
   "title": "whatdid HistoryRecord",
   "type": "object",
   "required": ["id", "recorded_at_ms", "source", "exit_code", "elapsed_ns", "sample_count"],
@@ -145,7 +145,7 @@ pub const HISTORY_SCHEMA: &str = r#"{
 
 pub const SESSION_SCHEMA: &str = r#"{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/whatdid-dev/whatdid/schemas/session.schema.json",
+  "$id": "https://github.com/anoyah/whatdid/schemas/session.schema.json",
   "title": "whatdid SessionSummary",
   "type": "object",
   "required": ["root", "source", "files_changed", "lines_added", "lines_removed", "languages", "files"],

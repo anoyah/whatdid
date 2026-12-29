@@ -1,15 +1,15 @@
 {
-  "version": "0.9.0",
+  "version": "1.4.0",
   "description": "DevTools for your terminal. Understand what happens when you run a command.",
-  "homepage": "https://github.com/whatdid-dev/whatdid",
+  "homepage": "https://github.com/anoyah/whatdid",
   "license": "MIT|Apache-2.0",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/whatdid-dev/whatdid/releases/download/v0.9.0/whatdid-x86_64-pc-windows-msvc.zip",
+      "url": "https://github.com/anoyah/whatdid/releases/download/v1.4.0/whatdid-x86_64-pc-windows-msvc.zip",
       "hash": "REPLACE_WITH_SHA256_WINDOWS_X86_64"
     },
     "arm64": {
-      "url": "https://github.com/whatdid-dev/whatdid/releases/download/v0.9.0/whatdid-aarch64-pc-windows-msvc.zip",
+      "url": "https://github.com/anoyah/whatdid/releases/download/v1.4.0/whatdid-aarch64-pc-windows-msvc.zip",
       "hash": "REPLACE_WITH_SHA256_WINDOWS_ARM64"
     }
   },
@@ -18,10 +18,10 @@
   "autoupdate": {
     "architecture": {
       "64bit": {
-        "url": "https://github.com/whatdid-dev/whatdid/releases/download/v$version/whatdid-x86_64-pc-windows-msvc.zip"
+        "url": "https://github.com/anoyah/whatdid/releases/download/v$version/whatdid-x86_64-pc-windows-msvc.zip"
       },
       "arm64": {
-        "url": "https://github.com/whatdid-dev/whatdid/releases/download/v$version/whatdid-aarch64-pc-windows-msvc.zip"
+        "url": "https://github.com/anoyah/whatdid/releases/download/v$version/whatdid-aarch64-pc-windows-msvc.zip"
       }
     },
     "hash": {
