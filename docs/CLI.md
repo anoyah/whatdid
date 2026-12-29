@@ -39,7 +39,7 @@ whatdid --schema benchmark > benchmark.schema.json
 whatdid --completions zsh > _whatdid
 ```
 
-`--bench` runs unmeasured warmup iterations followed by measured runs using the existing low-overhead-compatible runner (no shell, preserves argv and privacy). Statistics include mean, median, sample standard deviation, min, P95, P99 and max. When `--baseline` is provided, median wall time is compared against either a `BenchmarkReport` (`wall_ns.median`) or a single `Report` (`elapsed_ns`); regressions above `--max-regression` exit with status `1`.
+`--bench` runs unmeasured warmup iterations followed by measured runs using the existing low-overhead-compatible runner (no shell, preserves argv and privacy). Statistics include mean, median, sample standard deviation, min, P95, P99 and max. Combine `--bench` with `--files`, `--root`, `--exclude` or `--no-gitignore` to record per-run metadata filesystem deltas (`files_delta_bytes`) on each measured iteration. When `--baseline` is provided, median wall time is compared against either a `BenchmarkReport` (`wall_ns.median`) or a single `Report` (`elapsed_ns`); regressions above `--max-regression` exit with status `1`.
 
 See [distribution and packaging](DISTRIBUTION.md) for Homebrew, Scoop, crates.io and GitHub Releases templates.
 

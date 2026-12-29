@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — Unreleased
+
+- Integrate opt-in filesystem impact observation (`--files`, `--root`, `--exclude`, `--no-gitignore`) into `--bench` so repeated runs no longer silently ignore file flags.
+- Add optional `files_delta_bytes` (`BenchmarkReport`) and `files` (`BenchRun`) fields with `skip_serializing_if = "Option::is_none"` to preserve full v1.0 JSON backward compatibility when file observation is disabled.
+- Render `File Δ` / `File dB` stats and last-run `+added ~modified -deleted` summary in terminal benchmark tables and `File Delta` in Markdown reports.
+- Add draft release notes in [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
+
 ## 1.3.0 — Unreleased
 
 - Add an interactive alternate-screen history browser (`whatdid --history --tui`) with 4 views: `1 Runs`, `2 Detail`, `3 Compare`, and `4 Trends`.

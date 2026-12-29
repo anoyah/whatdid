@@ -95,6 +95,9 @@ pub fn benchmark(r: &BenchmarkReport) -> String {
     if let Some(s) = &r.peak_memory_bytes {
         push_row(&mut out, "Peak RSS", s, true);
     }
+    if let Some(s) = &r.files_delta_bytes {
+        push_row(&mut out, "File Delta", s, true);
+    }
 
     if let Some(reg) = &r.regression {
         let verdict = if reg.passed { "PASS" } else { "REGRESSION" };
@@ -144,6 +147,7 @@ mod tests {
             wall_ns: BenchStats::from_values([10e6, 20e6, 30e6]),
             cpu_total_ns: None,
             peak_memory_bytes: None,
+            files_delta_bytes: None,
             samples: Vec::new(),
             regression: None,
         };

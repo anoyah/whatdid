@@ -3,7 +3,14 @@ use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::Path;
-use whatdid_core::bench::{BenchRun, BenchStats, BenchmarkReport, RegressionCheck};
+use whatdid_core::bench::{BenchFilesRun, BenchRun, BenchStats, BenchmarkReport, RegressionCheck};
+use whatdid_fs::{Mode, Observation};
+
+pub struct BenchFilesConfig<'a> {
+    pub root: &'a Path,
+    pub exclude: &'a [String],
+    pub gitignore: bool,
+}
 
 pub struct BenchConfig<'a> {
     pub runs: usize,
@@ -11,6 +18,7 @@ pub struct BenchConfig<'a> {
     pub low_overhead: bool,
     pub baseline: Option<&'a Path>,
     pub max_regression_percent: f64,
+    pub files: Option<BenchFilesConfig<'a>>,
 }
 
 /// Run warmup iterations followed by measured iterations and compute summary statistics.
@@ -41,8 +49,25 @@ pub fn execute(
     let mut failed = 0usize;
 
     for idx in 1..=cfg.runs {
+        let observation = match &cfg.files {
+            Some(fc) => Some(
+                Observation::begin(fc.root, fc.exclude, fc.gitignore, Mode::Metadata)
+                    .map_err(|e| format!("cannot observe files before run #{idx}: {e}"))?,
+            ),
+            None => None,
+        };
         let r = whatdid_runner::run(program, args, true, cfg.low_overhead, false)
             .map_err(|e| format!("benchmark run #{idx} failed: {e}"))?;
+        let files = observation.map(|scan| {
+            let impact = scan.finish(whatdid_platform::cancelled);
+            BenchFilesRun {
+                added: impact.added,
+                modified: impact.modified,
+                deleted: impact.deleted,
+                delta_bytes: impact.delta_bytes,
+                scan_errors: impact.scan_errors,
+            }
+        });
         if r.exit_code == 0 {
             succeeded += 1;
         } else {
@@ -57,6 +82,7 @@ pub fn execute(
             system_cpu_ns: r.usage.system_cpu_ns,
             peak_memory_bytes: r.usage.peak_memory_bytes,
             average_cpu_percent: r.resources.average_cpu_percent,
+            files,
         });
     }
 
@@ -74,6 +100,15 @@ pub fn execute(
             .iter()
             .filter_map(|s| s.peak_memory_bytes.map(|v| v as f64)),
     );
+    let files_delta_bytes = if cfg.files.is_some() {
+        BenchStats::from_values(
+            samples
+                .iter()
+                .filter_map(|s| s.files.as_ref().map(|f| f.delta_bytes as f64)),
+        )
+    } else {
+        None
+    };
 
     let regression = match (baseline_median_ns, &wall_ns) {
         (Some(base), Some(curr)) => Some(RegressionCheck::evaluate(
@@ -92,6 +127,7 @@ pub fn execute(
         wall_ns,
         cpu_total_ns,
         peak_memory_bytes,
+        files_delta_bytes,
         samples,
         regression,
     })

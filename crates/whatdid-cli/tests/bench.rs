@@ -123,6 +123,59 @@ fn single_command_markdown_output() {
 }
 
 #[test]
+fn bench_with_files_records_per_run_and_delta_stats() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let script = format!("printf 'abcd' >> '{}/out.txt'", root.display());
+
+    let out = bin()
+        .args([
+            "--bench",
+            "--runs",
+            "3",
+            "--warmup",
+            "0",
+            "--files",
+            "--root",
+            root.to_str().unwrap(),
+            "--json",
+            "--",
+            "sh",
+            "-c",
+            &script,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let val: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(val["files_delta_bytes"]["median"], 4.0);
+    assert_eq!(val["samples"][0]["files"]["added"], 1);
+    assert_eq!(val["samples"][1]["files"]["modified"], 1);
+    assert_eq!(val["samples"][2]["files"]["delta_bytes"], 4);
+
+    let md = bin()
+        .args([
+            "--bench",
+            "--runs",
+            "2",
+            "--warmup",
+            "0",
+            "--files",
+            "--root",
+            root.to_str().unwrap(),
+            "--markdown",
+            "--",
+            "sh",
+            "-c",
+            &script,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(md.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&md.stdout).contains("| File Delta |"));
+}
+
+#[test]
 fn schema_and_completions_commands() {
     for kind in ["report", "benchmark", "history", "session"] {
         let out = bin().args(["--schema", kind]).output().unwrap();

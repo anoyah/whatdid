@@ -1,5 +1,15 @@
 use serde::Serialize;
 
+/// Per-run aggregate filesystem impact recorded when `--bench` is combined with `--files`.
+#[derive(Debug, Clone, Serialize)]
+pub struct BenchFilesRun {
+    pub added: usize,
+    pub modified: usize,
+    pub deleted: usize,
+    pub delta_bytes: i128,
+    pub scan_errors: usize,
+}
+
 /// Summary metrics for one measured iteration in a benchmark suite.
 #[derive(Debug, Clone, Serialize)]
 pub struct BenchRun {
@@ -11,6 +21,8 @@ pub struct BenchRun {
     pub system_cpu_ns: Option<u64>,
     pub peak_memory_bytes: Option<u64>,
     pub average_cpu_percent: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub files: Option<BenchFilesRun>,
 }
 
 /// Descriptive statistics for one numeric metric across repeated runs.
@@ -123,6 +135,8 @@ pub struct BenchmarkReport {
     pub wall_ns: Option<BenchStats>,
     pub cpu_total_ns: Option<BenchStats>,
     pub peak_memory_bytes: Option<BenchStats>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub files_delta_bytes: Option<BenchStats>,
     pub samples: Vec<BenchRun>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub regression: Option<RegressionCheck>,

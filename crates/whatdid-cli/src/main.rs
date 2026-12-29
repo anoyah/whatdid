@@ -269,12 +269,23 @@ fn execute(args: Args) -> anyhow::Result<i32> {
     }
     if args.bench {
         whatdid_platform::install_handlers()?;
+        let observe_files = args.all
+            || args.files
+            || args.root.is_some()
+            || args.no_gitignore
+            || !args.exclude.is_empty();
+        let root_path = args.root.as_deref().unwrap_or(Path::new("."));
         let cfg = bench::BenchConfig {
             runs: args.runs,
             warmup: args.warmup,
             low_overhead: args.low_overhead,
             baseline: args.baseline.as_deref(),
             max_regression_percent: args.max_regression,
+            files: observe_files.then_some(bench::BenchFilesConfig {
+                root: root_path,
+                exclude: &args.exclude,
+                gitignore: !args.no_gitignore,
+            }),
         };
         let report = match bench::execute(&args.command[0], &args.command[1..], &cfg) {
             Ok(r) => r,

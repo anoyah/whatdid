@@ -1,5 +1,9 @@
 # Status
 
+## 1.4.0 — implemented locally, unreleased
+
+Integrated opt-in filesystem impact observation into `--bench` (`--files`, `--root`, `--exclude`, `--no-gitignore`) with backward-compatible optional JSON fields (`files_delta_bytes`, `samples[].files`), terminal/Markdown rendering and draft release notes ([RELEASE_NOTES.md](RELEASE_NOTES.md)). Both default (125 tests) and lean `--no-default-features` (47 CLI tests) builds pass strict Clippy and test suites on Apple Silicon macOS.
+
 ## 1.3.0 — implemented locally, unreleased
 
 Added an interactive history browser (`whatdid --history --tui`) with `Runs`, `Detail`, `Compare` and `Trends` tabs, baseline pinning (`Space`/`p`), scrolling and clean non-TTY fallback. Default (124 tests) and lean `--no-default-features` (46 CLI tests) builds pass strict Clippy and test suites on Apple Silicon macOS.
