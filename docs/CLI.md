@@ -1,6 +1,8 @@
 # Command line
 
-`whatdid [--ascii] [--json] [--html PATH] [--low-overhead | --processes | --all] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
+`whatdid [--ascii] [--json] [--html PATH] [--live] [--low-overhead | --processes | --all] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
+
+`whatdid --watch [--pid PID] [--files | --root DIR] [--exclude GLOB] [--no-gitignore] [--ascii] [--json] [--html PATH]`
 
 Options after PROGRAM belong to the child. Use -- before ambiguous program names. Shell syntax requires explicitly running a shell. stdin is inherited. Human mode inherits stdout and stderr and appends the summary to stderr. NO_COLOR disables styling. Redirected summaries use plain ASCII.
 
@@ -24,6 +26,34 @@ NO_COLOR=1 whatdid --ascii -- git status
 Wall time includes process launch and waiting. User and System are CPU durations. Peak RSS is displayed in MiB. Unix accounting can include waited descendants according to OS rules. Windows measures the launched process. Neither measures simultaneous process-tree memory.
 
 On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
+
+## Live TUI and observer sessions
+
+Use `--live` to display an alternate-screen live dashboard while a command runs. It conflicts with `--json` and `--low-overhead`. If stderr is not a terminal, `whatdid` prints a short notice and runs the command with the standard summary.
+
+```sh
+whatdid --live -- cargo build
+whatdid --live --all -- npm test
+whatdid --live --all --html run.html -- cargo test
+```
+
+Interactive keys (read from `/dev/tty` on Unix so child stdin pipes stay untouched):
+
+- `1`, `2`, `3` or `Tab`: switch between `Overview`, `Processes` and `Files`.
+- `Space` or `p`: pause/resume live updates (`--watch` skips polling while paused).
+- `j`/`k` or `Up`/`Down`: scroll the process tree or file event list.
+- `q`: detach the live UI (command mode keeps waiting for the child) or stop an independent observer session.
+
+Use `--watch` for independent read-only observer sessions without launching a command. Combine `--pid PID` (external process sampling and descendant tree) and/or `--files` / `--root DIR` (bounded metadata-diff file events). Observer sessions never signal, stop or reap the watched PID. With `--json` (or when stderr is redirected), `--watch` emits a standard report when the observed PID exits or `Ctrl+C` interrupts observation.
+
+```sh
+whatdid --watch --pid 12345
+whatdid --watch --root ./src
+whatdid --watch --pid 12345 --root ./src --html session.html
+whatdid --watch --pid 12345 --json > watch.json
+```
+
+Live file events poll scoped metadata snapshots (`size` and `mtime`) with the same `.gitignore`, exclusion and symlink-safety rules as `--files`. Event history keeps the latest 512 entries and tracks dropped counts and scan errors. Transient edits between polls and same-size/same-mtime rewrites may be missed, and events cannot attribute writes to a specific PID.
 
 ## HTML reports
 

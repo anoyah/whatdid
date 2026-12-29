@@ -2,6 +2,10 @@
 
 Resource Analysis, Filesystem Impact and Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History and comparisons follow in v0.7.
 
+## Live TUI and observer sessions
+
+`whatdid-report::live` renders full frames purely from portable `LiveSnapshot` and `LiveView` structs with zero direct I/O or OS dependencies. `whatdid-platform` provides external read-only PID probing (`sample_pid`, `process_alive`, `process_name`, `processes_by_pid`), `terminal_size` and Unix termios `RawTerminal` input via `/dev/tty` so child stdin pipes stay untouched. `whatdid-fs` adds bounded live metadata-diff polling (`EventStream`, `EventLog`, `EVENT_LIMIT = 512`) reusing existing ignore, exclusion and symlink-safety rules with no extra crate dependencies. `whatdid-cli::live` coordinates the alternate-screen session, worker threads and graceful fallback on non-TTY stderr. `Monitor::seed` establishes the baseline when attaching to an already-running process so the first delta does not spike.
+
 ## HTML presentation
 
 `whatdid-report::html` streams a self-contained UTF-8 HTML document directly from a portable `Report`. It emits no JavaScript or external references and applies a restrictive Content Security Policy. All untrusted text (process names, relative paths, hashes, diff lines and omission reasons) escapes HTML syntax, control characters and Unicode bidi overrides. Only trusted markup and finite numeric SVG/CSS geometry enter attributes. The CLI validates the destination before launch and writes atomically with `persist_noclobber` inside the destination directory.

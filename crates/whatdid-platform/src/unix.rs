@@ -193,19 +193,132 @@ mod probe;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod probe;
-pub use probe::{IO_SOURCE, processes, sample};
+pub use probe::{
+    IO_SOURCE, process_alive, process_name, processes, processes_by_pid, sample, sample_pid,
+};
 
 pub fn child_id(child: &Child) -> u32 {
     child.0.as_raw() as u32
 }
 
-pub fn width() -> Option<usize> {
+pub fn terminal_size() -> Option<(usize, usize)> {
     let mut size = MaybeUninit::<libc::winsize>::uninit();
     // SAFETY: TIOCGWINSZ initializes a winsize on success.
     unsafe {
         (libc::ioctl(libc::STDERR_FILENO, libc::TIOCGWINSZ, size.as_mut_ptr()) == 0)
-            .then(|| size.assume_init().ws_col as usize)
-            .filter(|n| *n > 0)
+            .then(|| {
+                let s = size.assume_init();
+                (s.ws_col as usize, s.ws_row as usize)
+            })
+            .filter(|&(cols, rows)| cols > 0 && rows > 0)
+    }
+}
+
+pub fn width() -> Option<usize> {
+    terminal_size().map(|(cols, _)| cols)
+}
+
+pub struct RawTerminal {
+    fd: std::os::unix::io::RawFd,
+    owned: bool,
+    original: libc::termios,
+}
+
+impl RawTerminal {
+    /// Enter non-canonical, no-echo mode on `/dev/tty` (falling back to stdin
+    /// when it is a terminal) so live UI key handling never steals a child pipe.
+    pub fn enter() -> io::Result<Option<Self>> {
+        let mut owned = false;
+        let path = CString::new("/dev/tty").expect("static path has no NUL");
+        // SAFETY: opening /dev/tty with O_RDONLY | O_CLOEXEC has no side effects on child pipes.
+        let fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+        let fd = if fd >= 0 {
+            owned = true;
+            fd
+        } else {
+            // SAFETY: isatty only inspects the descriptor.
+            if unsafe { libc::isatty(libc::STDIN_FILENO) } == 1 {
+                libc::STDIN_FILENO
+            } else {
+                return Ok(None);
+            }
+        };
+        let mut original = MaybeUninit::<libc::termios>::uninit();
+        // SAFETY: tcgetattr fills termios when fd refers to a valid tty.
+        if unsafe { libc::tcgetattr(fd, original.as_mut_ptr()) } != 0 {
+            if owned {
+                // SAFETY: fd is exclusively owned by this function on error.
+                unsafe { libc::close(fd) };
+            }
+            return Ok(None);
+        }
+        // SAFETY: tcgetattr succeeded.
+        let original = unsafe { original.assume_init() };
+        let mut raw = original;
+        raw.c_lflag &= !(libc::ICANON | libc::ECHO);
+        raw.c_cc[libc::VMIN] = 0;
+        raw.c_cc[libc::VTIME] = 0;
+        // SAFETY: tcsetattr applies modified termios to the valid tty fd.
+        if unsafe { libc::tcsetattr(fd, libc::TCSANOW, &raw) } != 0 {
+            if owned {
+                // SAFETY: fd is exclusively owned by this function on error.
+                unsafe { libc::close(fd) };
+            }
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Some(Self {
+            fd,
+            owned,
+            original,
+        }))
+    }
+
+    pub fn poll_key(&self, timeout: std::time::Duration) -> Option<crate::Key> {
+        let mut pfd = libc::pollfd {
+            fd: self.fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let ms = timeout.as_millis().min(i32::MAX as u128) as i32;
+        // SAFETY: pfd points to a valid single pollfd entry.
+        let ready = unsafe { libc::poll(&mut pfd, 1, ms) };
+        if ready <= 0 || (pfd.revents & libc::POLLIN) == 0 {
+            return None;
+        }
+        let mut buf = [0u8; 8];
+        // SAFETY: buf is writable and self.fd is a valid open tty.
+        let n = unsafe { libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len()) };
+        if n <= 0 {
+            return None;
+        }
+        decode_key(&buf[..n as usize])
+    }
+}
+
+impl Drop for RawTerminal {
+    fn drop(&mut self) {
+        // SAFETY: restores the saved termios captured in RawTerminal::enter.
+        unsafe {
+            libc::tcsetattr(self.fd, libc::TCSANOW, &self.original);
+            if self.owned {
+                libc::close(self.fd);
+            }
+        }
+    }
+}
+
+fn decode_key(bytes: &[u8]) -> Option<crate::Key> {
+    match bytes {
+        [b'q'] | [b'Q'] => Some(crate::Key::Quit),
+        [3] => Some(crate::Key::Interrupt),
+        [b' '] | [b'p'] | [b'P'] => Some(crate::Key::Pause),
+        [b'\t'] => Some(crate::Key::NextTab),
+        [b'1'] => Some(crate::Key::Tab(0)),
+        [b'2'] => Some(crate::Key::Tab(1)),
+        [b'3'] => Some(crate::Key::Tab(2)),
+        [b'k'] | [b'K'] | [0x1b, b'[', b'A'] => Some(crate::Key::Up),
+        [b'j'] | [b'J'] | [0x1b, b'[', b'B'] => Some(crate::Key::Down),
+        _ => None,
     }
 }
 
@@ -237,5 +350,21 @@ mod tests {
         assert_eq!(peak_bytes(4096), Some(4096));
         #[cfg(target_os = "linux")]
         assert_eq!(peak_bytes(4096), Some(4_194_304));
+    }
+    #[test]
+    fn key_decoding() {
+        assert_eq!(decode_key(b"q"), Some(crate::Key::Quit));
+        assert_eq!(decode_key(b"Q"), Some(crate::Key::Quit));
+        assert_eq!(decode_key(&[3]), Some(crate::Key::Interrupt));
+        assert_eq!(decode_key(b" "), Some(crate::Key::Pause));
+        assert_eq!(decode_key(b"\t"), Some(crate::Key::NextTab));
+        assert_eq!(decode_key(b"1"), Some(crate::Key::Tab(0)));
+        assert_eq!(decode_key(b"2"), Some(crate::Key::Tab(1)));
+        assert_eq!(decode_key(b"3"), Some(crate::Key::Tab(2)));
+        assert_eq!(decode_key(b"\x1b[A"), Some(crate::Key::Up));
+        assert_eq!(decode_key(b"\x1b[B"), Some(crate::Key::Down));
+        assert_eq!(decode_key(b"j"), Some(crate::Key::Down));
+        assert_eq!(decode_key(b"k"), Some(crate::Key::Up));
+        assert_eq!(decode_key(b"x"), None);
     }
 }

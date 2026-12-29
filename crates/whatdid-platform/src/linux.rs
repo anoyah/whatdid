@@ -7,6 +7,43 @@ pub fn sample(child: &Child) -> Counters {
     counters(&format!("/proc/{}", child.0.as_raw()))
 }
 
+pub fn sample_pid(pid: u32) -> Counters {
+    counters(&format!("/proc/{pid}"))
+}
+
+pub fn process_alive(pid: u32) -> bool {
+    let stat = format!("/proc/{pid}/stat");
+    std::fs::read(stat)
+        .ok()
+        .and_then(|bytes| identity(&bytes))
+        .is_some()
+}
+
+pub fn process_name(pid: u32) -> Option<String> {
+    let stat = format!("/proc/{pid}/stat");
+    let (_, _, name) = identity(&std::fs::read(stat).ok()?)?;
+    Some(name)
+}
+
+pub fn processes_by_pid(pid: u32) -> whatdid_core::ProcessScan {
+    let mut fallback = std::cell::OnceCell::new();
+    crate::descendants(pid, read, |current| {
+        if fallback.get().is_none()
+            && let Some(ids) = children(current)
+        {
+            return Some(ids);
+        }
+        fallback.get_or_init(parents);
+        Some(
+            fallback
+                .get_mut()?
+                .as_mut()?
+                .remove(&current)
+                .unwrap_or_default(),
+        )
+    })
+}
+
 fn counters(base: &str) -> Counters {
     let mut counters = Counters::default();
     // SAFETY: sysconf takes scalar constants and no pointers.

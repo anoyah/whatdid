@@ -1,6 +1,16 @@
 # Status
 
-## 0.5.0 — implemented locally, unreleased
+## 0.6.0 — implemented locally, unreleased
+
+Live TUI dashboards (`--live`) and independent read-only observer sessions (`--watch [--pid PID] [--files | --root DIR]`) are available. The zero-dependency alternate-screen renderer in `whatdid-report::live` displays live CPU, memory and I/O charts, a dynamic hierarchical process tree and bounded file events with `Overview`, `Processes` and `Files` tabs, pause, scrolling, ASCII fallback and `NO_COLOR` support.
+
+### Current validation
+
+- Apple Silicon macOS passed `cargo fmt --all -- --check`, strict workspace Clippy (`-D warnings`), a locked release build (~2.4 MB stripped) and all 73 workspace tests across 20 suites.
+- Smoke-tested `whatdid --live --all` inside a pseudo-terminal, `whatdid --watch --pid PID --json`, `whatdid --watch --pid PID --root DIR --html` and non-TTY `--live` fallback. During smoke testing, attaching to an already-running PID revealed a spurious initial CPU spike from the `(0, 0)` baseline; fixed by adding `Monitor::seed` with a unit test.
+- Cross-platform Windows raw terminal key input (`RawTerminal::enter`) currently returns `Ok(None)` as a safe non-interactive stub pending native Windows console input validation. Linux x86_64 and native Windows runs remain pending.
+
+## 0.5.0 baseline
 
 Standalone offline HTML reports are available with `--html PATH`. The report uses the same portable `Report` data as terminal and JSON output, writes through a temporary file with no-clobber persistence and leaves the child's exit code and JSON stdout isolation unchanged. It contains zero JavaScript, a restrictive Content Security Policy, time-spaced inline SVG resource charts, a hierarchical process timeline and CSS-only filterable filesystem changes with optional hashes and bounded unified diffs.
 
@@ -69,4 +79,4 @@ Live TUI, history, AI session analysis, benchmarks and distribution remain on th
 
 Run Linux x86_64 and native Windows smoke tests, including early pipe closure, console interrupts and `--html` no-clobber persistence. Measure wrapper-only RSS and sustained overhead before making performance claims.
 
-The next milestone is v0.6.0 live TUI with dynamic CPU, memory and I/O charts, process trees, file events and independent observer sessions.
+The next milestone is v0.7.0 SQLite history, queries, performance comparisons, trends, retention and privacy.

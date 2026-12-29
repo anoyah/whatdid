@@ -11,7 +11,7 @@ Understand what happens when you run a command.
 - **资源分析**：查看 CPU、内存、I/O 和资源趋势。
 - **文件系统影响**：比较命令前后的快照，查看文件增删改、逻辑字节变化和可选文本差异。
 - **执行时间轴**：查看采样进程树、并发时段、资源汇总和耗时最长的子进程。
-- **可视化报告**：提供终端摘要与独立离线 HTML 报告，计划在 v0.6 提供实时 TUI。
+- **可视化报告**：提供终端摘要、独立离线 HTML 报告和实时 TUI。
 
 项目暂用 whatdid，正式发布前再统一评估名称。
 
@@ -29,6 +29,17 @@ whatdid --all --diff --html report.html -- cargo test
 ```
 
 默认摘要写入 stderr，保留 stdout 管道和命令退出码。JSON 模式独占 stdout，子命令的两路输出都写入 stderr。报告不含命令参数和环境变量，子命令自身仍可能输出敏感信息。支持 NO_COLOR。缺失指标显示 N/A 或 null。
+
+## 实时 TUI 与独立观察会话
+
+```sh
+whatdid --live --all -- cargo build
+whatdid --watch --pid 12345
+whatdid --watch --root ./src
+whatdid --watch --pid 12345 --root ./src --html session.html
+```
+
+`--live` 在备用屏幕中显示实时 CPU、RSS 和 I/O 趋势图、动态进程树以及最近文件事件（`1-3`/`Tab` 切换视图，`Space`/`p` 暂停，`j`/`k` 滚动，`q` 退出界面）。`--watch` 支持以只读方式附加观察已有 PID 和/或目录，不会启动或终止目标进程。详见[实时与观察模式说明](docs/CLI.md#live-tui-and-observer-sessions)。
 
 ## 独立离线 HTML 报告
 

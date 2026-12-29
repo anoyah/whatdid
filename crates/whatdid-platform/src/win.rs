@@ -108,6 +108,120 @@ pub const IO_SOURCE: &str = "windows_process_io";
 pub fn sample(child: &Child) -> whatdid_core::Counters {
     counters(HANDLE(child.as_raw_handle())).0
 }
+pub fn sample_pid(pid: u32) -> whatdid_core::Counters {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    // SAFETY: only a successful OpenProcess returns an owned process handle.
+    let Ok(raw) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else {
+        return whatdid_core::Counters::default();
+    };
+    let handle = unsafe { OwnedHandle::from_raw_handle(raw.0) };
+    counters(HANDLE(handle.as_raw_handle())).0
+}
+pub fn process_alive(pid: u32) -> bool {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::System::Threading::{
+        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // SAFETY: only a successful OpenProcess returns an owned process handle.
+    let Ok(raw) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else {
+        return false;
+    };
+    let handle = unsafe { OwnedHandle::from_raw_handle(raw.0) };
+    let mut code = 0u32;
+    // STILL_ACTIVE is 259.
+    unsafe { GetExitCodeProcess(HANDLE(handle.as_raw_handle()), &mut code).is_ok() && code == 259 }
+}
+pub fn process_name(pid: u32) -> Option<String> {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::System::Diagnostics::ToolHelp::*;
+    // SAFETY: snapshot handle is owned and closed on drop.
+    unsafe {
+        let handle = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let _snapshot = OwnedHandle::from_raw_handle(handle.0);
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut next = Process32FirstW(handle, &mut entry);
+        while next.is_ok() {
+            if entry.th32ProcessID == pid {
+                let len = entry
+                    .szExeFile
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(entry.szExeFile.len());
+                return Some(String::from_utf16_lossy(&entry.szExeFile[..len]));
+            }
+            next = Process32NextW(handle, &mut entry);
+        }
+    }
+    None
+}
+pub fn processes_by_pid(pid: u32) -> whatdid_core::ProcessScan {
+    use std::collections::HashMap;
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::System::{
+        Diagnostics::ToolHelp::*,
+        Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    let mut entries = HashMap::new();
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    // SAFETY: successful snapshots transfer ownership once. The initialized
+    // structure carries its ABI size and remains live during enumeration.
+    unsafe {
+        let Ok(handle) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return whatdid_core::ProcessScan {
+                incomplete: true,
+                ..Default::default()
+            };
+        };
+        let _snapshot = OwnedHandle::from_raw_handle(handle.0);
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut next = Process32FirstW(handle, &mut entry);
+        while next.is_ok() {
+            let current = entry.th32ProcessID;
+            children
+                .entry(entry.th32ParentProcessID)
+                .or_default()
+                .push(current);
+            entries.insert(current, entry);
+            next = Process32NextW(handle, &mut entry);
+        }
+    }
+    crate::descendants(
+        pid,
+        |current| {
+            let entry = entries.get(&current)?;
+            let len = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
+            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+            // SAFETY: only a successful open returns an owned process handle.
+            let handle = unsafe {
+                OwnedHandle::from_raw_handle(
+                    OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, current)
+                        .ok()?
+                        .0,
+                )
+            };
+            let (counters, birth) = counters(HANDLE(handle.as_raw_handle()));
+            Some(whatdid_core::ProcessReading {
+                pid: current,
+                parent: entry.th32ParentProcessID,
+                birth: birth?,
+                name,
+                counters,
+            })
+        },
+        |current| Some(children.remove(&current).unwrap_or_default()),
+    )
+}
 fn counters(h: HANDLE) -> (whatdid_core::Counters, Option<u64>) {
     let (usage, rss_bytes, birth) = accounting(h);
     let mut io = IO_COUNTERS::default();
@@ -139,74 +253,33 @@ pub fn child_id(child: &Child) -> u32 {
 }
 
 pub fn processes(child: &Child) -> whatdid_core::ProcessScan {
-    use std::collections::HashMap;
-    use std::os::windows::io::{FromRawHandle, OwnedHandle};
-    use windows::Win32::System::{
-        Diagnostics::ToolHelp::*,
-        Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
-    };
-    let mut entries = HashMap::new();
-    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
-    // SAFETY: successful snapshots transfer ownership once. The initialized
-    // structure carries its ABI size and remains live during enumeration.
-    unsafe {
-        let Ok(handle) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return whatdid_core::ProcessScan {
-                incomplete: true,
-                ..Default::default()
-            };
-        };
-        let _snapshot = OwnedHandle::from_raw_handle(handle.0);
-        let mut entry = PROCESSENTRY32W {
-            dwSize: size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut next = Process32FirstW(handle, &mut entry);
-        while next.is_ok() {
-            let pid = entry.th32ProcessID;
-            children
-                .entry(entry.th32ParentProcessID)
-                .or_default()
-                .push(pid);
-            entries.insert(pid, entry);
-            next = Process32NextW(handle, &mut entry);
-        }
-    }
-    crate::descendants(
-        child.id(),
-        |pid| {
-            let entry = entries.get(&pid)?;
-            let len = entry
-                .szExeFile
-                .iter()
-                .position(|&c| c == 0)
-                .unwrap_or(entry.szExeFile.len());
-            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
-            // SAFETY: only a successful open returns an owned process handle.
-            let handle = unsafe {
-                OwnedHandle::from_raw_handle(
-                    OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
-                        .ok()?
-                        .0,
-                )
-            };
-            let (counters, birth) = counters(HANDLE(handle.as_raw_handle()));
-            Some(whatdid_core::ProcessReading {
-                pid,
-                parent: entry.th32ParentProcessID,
-                birth: birth?,
-                name,
-                counters,
-            })
-        },
-        |pid| Some(children.remove(&pid).unwrap_or_default()),
-    )
+    processes_by_pid(child.id())
 }
-pub fn width() -> Option<usize> {
+
+pub fn terminal_size() -> Option<(usize, usize)> {
     let mut info = CONSOLE_SCREEN_BUFFER_INFO::default();
     // SAFETY: query the borrowed standard handle into a valid output buffer.
     unsafe {
         GetConsoleScreenBufferInfo(GetStdHandle(STD_ERROR_HANDLE).ok()?, &mut info).ok()?;
     }
-    usize::try_from(info.srWindow.Right - info.srWindow.Left + 1).ok()
+    let cols = usize::try_from(info.srWindow.Right - info.srWindow.Left + 1).ok()?;
+    let rows = usize::try_from(info.srWindow.Bottom - info.srWindow.Top + 1).ok()?;
+    (cols > 0 && rows > 0).then_some((cols, rows))
+}
+
+pub fn width() -> Option<usize> {
+    terminal_size().map(|(cols, _)| cols)
+}
+
+pub struct RawTerminal;
+
+impl RawTerminal {
+    pub fn enter() -> io::Result<Option<Self>> {
+        Ok(None)
+    }
+
+    pub fn poll_key(&self, timeout: std::time::Duration) -> Option<crate::Key> {
+        std::thread::sleep(timeout);
+        None
+    }
 }

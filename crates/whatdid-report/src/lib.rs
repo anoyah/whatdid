@@ -1,6 +1,7 @@
 use whatdid_core::{Report, Sample};
 mod files;
 pub mod html;
+pub mod live;
 mod text;
 mod timeline;
 

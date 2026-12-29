@@ -26,6 +26,14 @@ pub struct Monitor {
 }
 
 impl Monitor {
+    /// Seed cumulative counters for an already-running process before recording deltas.
+    pub fn seed(&mut self, at: u128, c: Counters) {
+        self.record_io(at, c);
+        if let Some(v) = c.cpu_ns {
+            self.previous = Some((at, v));
+        }
+    }
+
     pub fn record_io(&mut self, at: u128, c: Counters) {
         if c.read_bytes.is_some() || c.write_bytes.is_some() {
             self.resources.io_elapsed_ns = Some(at);
@@ -125,6 +133,29 @@ mod tests {
         assert_eq!(m.resources.read_bytes, Some(4096));
         assert_eq!(m.resources.io_elapsed_ns, Some(100));
         assert_eq!(percent(Some(5), 0), None);
+    }
+
+    #[test]
+    fn seed_prevents_preexisting_cpu_spike() {
+        let mut m = Monitor::default();
+        m.seed(
+            0,
+            Counters {
+                cpu_ns: Some(5_000_000),
+                rss_bytes: Some(2048),
+                ..Default::default()
+            },
+        );
+        m.record(
+            100_000_000,
+            Counters {
+                cpu_ns: Some(55_000_000),
+                rss_bytes: Some(4096),
+                ..Default::default()
+            },
+        );
+        assert_eq!(m.resources.samples.len(), 1);
+        assert_eq!(m.resources.samples[0].cpu_percent, Some(50.0));
     }
 
     #[test]

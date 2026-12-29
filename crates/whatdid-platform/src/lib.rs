@@ -93,6 +93,17 @@ fn traversal_checks_parent_identity_and_deduplicates() {
     );
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Quit,
+    Interrupt,
+    Pause,
+    NextTab,
+    Tab(usize),
+    Up,
+    Down,
+}
+
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]

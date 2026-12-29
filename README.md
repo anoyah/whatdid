@@ -13,7 +13,7 @@ Run a command and inspect its resource costs when it finishes. One binary, no co
 - **Resource Analysis** tracks CPU, memory and I/O over time.
 - **Filesystem Impact** compares scoped snapshots and shows changed files, logical byte deltas and optional text diffs.
 - **Execution Timeline** maps sampled process lifetimes, overlapping work and the longest observed child spans.
-- **Visual Reports** render in the terminal and as standalone offline HTML files, with a live TUI planned for v0.6.
+- **Visual Reports** render in the terminal, as standalone offline HTML files and in a live TUI.
 
 The working name is whatdid. Naming will be reviewed before public release.
 
@@ -34,6 +34,17 @@ whatdid --all --diff --html report.html -- cargo test
 ```
 
 By default the summary goes to stderr so stdout remains pipeable. JSON reserves stdout and directs both child streams to stderr. The child keeps its exit code. Arguments and environment are omitted from reports. Child output may still contain secrets.
+
+## Live TUI and observer sessions
+
+```sh
+whatdid --live --all -- cargo build
+whatdid --watch --pid 12345
+whatdid --watch --root ./src
+whatdid --watch --pid 12345 --root ./src --html session.html
+```
+
+`--live` opens an alternate-screen dashboard with live CPU, RSS and I/O sparklines, a dynamic process tree and recent file events (`1-3`/`Tab` switch views, `Space`/`p` pause, `j`/`k` scroll, `q` detach). `--watch` observes an existing PID and/or directory read-only without launching or terminating any process. See [live and observer semantics](docs/CLI.md#live-tui-and-observer-sessions).
 
 ## Standalone HTML reports
 

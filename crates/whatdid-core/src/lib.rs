@@ -136,3 +136,65 @@ pub struct FileImpact {
     pub scan_errors: usize,
     pub changes: Vec<FileChange>,
 }
+
+pub const EVENT_LIMIT: usize = 512;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileEventKind {
+    Created,
+    Modified,
+    Deleted,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FileEvent {
+    pub elapsed_ns: u128,
+    pub path: String,
+    pub kind: FileEventKind,
+    pub bytes: Option<u64>,
+    pub delta_bytes: i128,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveTab {
+    Overview,
+    Processes,
+    Files,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LiveView {
+    pub tab: LiveTab,
+    pub scroll: usize,
+    pub paused: bool,
+    pub ascii: bool,
+    pub color: bool,
+}
+
+impl Default for LiveView {
+    fn default() -> Self {
+        Self {
+            tab: LiveTab::Overview,
+            scroll: 0,
+            paused: false,
+            ascii: false,
+            color: true,
+        }
+    }
+}
+
+pub struct LiveSnapshot<'a> {
+    pub mode_label: &'a str,
+    pub target_label: &'a str,
+    pub elapsed_ns: u128,
+    pub active: bool,
+    pub status_text: &'a str,
+    pub resources: &'a Resources,
+    pub peak_rss_bytes: Option<u64>,
+    pub timeline: Option<&'a Timeline>,
+    pub events: &'a [FileEvent],
+    pub events_dropped: usize,
+    pub event_scan_errors: usize,
+    pub file_watch_root: Option<&'a str>,
+}

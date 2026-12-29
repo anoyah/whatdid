@@ -1,7 +1,9 @@
 //! Opt-in comparisons of regular files within one observation root.
+mod events;
 mod snapshot;
 #[cfg(test)]
 mod tests;
+pub use events::{EventLog, EventStream, event_interval};
 use ignore::gitignore::GitignoreBuilder;
 use snapshot::{Entry, Scope, Snapshot};
 use std::{io, path::Path, time::Duration};

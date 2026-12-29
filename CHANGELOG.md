@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — Unreleased
+
+- Add `--live` to display an alternate-screen live TUI with dynamic CPU, memory and I/O sparkline charts, a live hierarchical process tree and recent file events while a command runs. Supports `1-3`/`Tab` view switching, `Space`/`p` pause, `j`/`k`/arrow scrolling and `q` detach without killing the command. Falls back cleanly on non-TTY stderr.
+- Add independent read-only observer sessions via `--watch` with `--pid PID` and/or file observation (`--files`, `--root DIR`, `--exclude GLOB`, `--no-gitignore`). Works interactively in a terminal or emits standard summaries, JSON (`--json`) and standalone offline HTML (`--html PATH`) on exit.
+- Seed cumulative counters when attaching to an already-running PID so the first sample does not report a spurious CPU spike.
+- Add bounded live filesystem event polling (`EventStream`, `EventLog`, `EVENT_LIMIT = 512`) in `whatdid-fs` reusing existing scoped gitignore, exclusion and symlink-safety rules with zero new dependencies.
+- Add cross-platform `terminal_size`, raw-mode `RawTerminal` input handling (Unix termios + `/dev/tty`, Windows stub) and external PID probing (`sample_pid`, `process_alive`, `process_name`, `processes_by_pid`) in `whatdid-platform`.
+- Add `Tracker::snapshot` in `whatdid-process` and portable live snapshot/event types in `whatdid-core`.
+
 ## 0.5.0 — Unreleased
 
 - Add `--html PATH` to save a standalone offline HTML report alongside the normal terminal summary or JSON output.

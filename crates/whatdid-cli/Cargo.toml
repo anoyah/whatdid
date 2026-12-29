@@ -11,6 +11,9 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+whatdid-core.workspace = true
+whatdid-monitor = { path = "../whatdid-monitor" }
+whatdid-process = { path = "../whatdid-process" }
 whatdid-runner = { path = "../whatdid-runner" }
 whatdid-report = { path = "../whatdid-report" }
 whatdid-platform = { path = "../whatdid-platform" }

@@ -120,32 +120,78 @@ impl Tracker {
         self.active = current;
     }
 
+    pub fn snapshot(&self, elapsed: u128, additive_io: bool) -> Timeline {
+        let mut t = Timeline {
+            spans: self
+                .timeline
+                .spans
+                .iter()
+                .map(|p| ProcessSpan {
+                    id: p.id,
+                    parent_id: p.parent_id,
+                    pid: p.pid,
+                    name: p.name.clone(),
+                    first_seen_ns: p.first_seen_ns,
+                    last_seen_ns: p.last_seen_ns,
+                    missing_by_ns: p.missing_by_ns,
+                    span_ns: p
+                        .missing_by_ns
+                        .unwrap_or(elapsed)
+                        .saturating_sub(p.first_seen_ns),
+                    cpu_ns: p.cpu_ns,
+                    peak_rss_bytes: p.peak_rss_bytes,
+                    read_bytes: p.read_bytes,
+                    write_bytes: p.write_bytes,
+                })
+                .collect(),
+            scans: self.timeline.scans,
+            incomplete_scans: self.timeline.incomplete_scans,
+            truncated: self.timeline.truncated,
+            peak_concurrent: self.timeline.peak_concurrent,
+            sampled_cpu_ns: None,
+            peak_rss_sum_bytes: self.timeline.peak_rss_sum_bytes,
+            read_bytes: None,
+            write_bytes: None,
+            longest_child_ids: Vec::new(),
+        };
+        if let Some(root) = t.spans.first_mut() {
+            root.last_seen_ns = elapsed;
+            root.span_ns = elapsed.saturating_sub(root.first_seen_ns);
+        }
+        finalize_timeline(&mut t, elapsed, additive_io);
+        t
+    }
+
     pub fn finish(self, elapsed: u128, final_root: Counters, additive_io: bool) -> Timeline {
         let mut t = self.timeline;
         update(&mut t.spans[0], final_root);
         t.spans[0].last_seen_ns = elapsed;
-        for p in &mut t.spans {
-            p.span_ns = p
-                .missing_by_ns
-                .unwrap_or(elapsed)
-                .saturating_sub(p.first_seen_ns);
-        }
-        // Only direct counters belong here. Final Unix wait4 CPU can already
-        // include waited descendants and Linux process I/O can do the same.
-        let sum = |metric: fn(&ProcessSpan) -> Option<u64>| {
-            t.spans
-                .iter()
-                .try_fold(0u64, |total, p| total.checked_add(metric(p)?))
-        };
-        t.sampled_cpu_ns = sum(|p| p.cpu_ns);
-        if additive_io {
-            t.read_bytes = sum(|p| p.read_bytes);
-            t.write_bytes = sum(|p| p.write_bytes);
-        }
-        let mut ids: Vec<_> = (1..t.spans.len()).collect();
-        ids.sort_by_key(|&id| std::cmp::Reverse(t.spans[id].span_ns));
-        ids.truncate(3);
-        t.longest_child_ids = ids;
+        finalize_timeline(&mut t, elapsed, additive_io);
         t
     }
+}
+
+fn finalize_timeline(t: &mut Timeline, elapsed: u128, additive_io: bool) {
+    for p in &mut t.spans {
+        p.span_ns = p
+            .missing_by_ns
+            .unwrap_or(elapsed)
+            .saturating_sub(p.first_seen_ns);
+    }
+    // Only direct counters belong here. Final Unix wait4 CPU can already
+    // include waited descendants and Linux process I/O can do the same.
+    let sum = |metric: fn(&ProcessSpan) -> Option<u64>| {
+        t.spans
+            .iter()
+            .try_fold(0u64, |total, p| total.checked_add(metric(p)?))
+    };
+    t.sampled_cpu_ns = sum(|p| p.cpu_ns);
+    if additive_io {
+        t.read_bytes = sum(|p| p.read_bytes);
+        t.write_bytes = sum(|p| p.write_bytes);
+    }
+    let mut ids: Vec<_> = (1..t.spans.len()).collect();
+    ids.sort_by_key(|&id| std::cmp::Reverse(t.spans[id].span_ns));
+    ids.truncate(3);
+    t.longest_child_ids = ids;
 }

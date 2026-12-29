@@ -8,6 +8,33 @@ pub fn sample(child: &Child) -> Counters {
     counters(child.0.as_raw())
 }
 
+pub fn sample_pid(pid: u32) -> Counters {
+    counters(pid as i32)
+}
+
+pub fn process_alive(pid: u32) -> bool {
+    info(pid).is_some()
+}
+
+pub fn process_name(pid: u32) -> Option<String> {
+    let p = info(pid)?;
+    let bytes = if p.pbi_name[0] != 0 {
+        &p.pbi_name[..]
+    } else {
+        &p.pbi_comm[..]
+    };
+    let name = bytes
+        .iter()
+        .take_while(|&&b| b != 0)
+        .map(|&b| b as u8)
+        .collect::<Vec<_>>();
+    Some(String::from_utf8_lossy(&name).into_owned())
+}
+
+pub fn processes_by_pid(pid: u32) -> whatdid_core::ProcessScan {
+    crate::descendants(pid, read, children)
+}
+
 fn counters(pid: i32) -> Counters {
     let mut data = std::mem::MaybeUninit::<libc::rusage_info_v2>::uninit();
     // SAFETY: V2 selects exactly this buffer type. The child remains unreaped
