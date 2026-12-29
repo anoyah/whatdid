@@ -14,7 +14,7 @@ pub fn interval(elapsed: Duration) -> Duration {
 
 pub fn percent(cpu: Option<u64>, wall: u128) -> Option<f64> {
     let cpu = cpu?;
-    (wall > 0).then(|| cpu as f64 * 100.0 / wall as f64)
+    (wall > 0).then_some(cpu as f64 * 100.0 / wall as f64)
 }
 
 #[derive(Default)]
