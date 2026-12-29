@@ -20,6 +20,8 @@ jobs:
       - name: Check early pipe closure on Windows
         if: runner.os == 'Windows'
         shell: python {0}
+        env:
+          WHATDID_TRACE_PIPE: "1"
         run: |
           import subprocess
           import sys
