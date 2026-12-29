@@ -53,42 +53,20 @@ fn release_pipe(slot: STD_HANDLE, others: &[STD_HANDLE]) {
     // inherited separate references. Only close a non-aliased pipe after
     // detaching it from the parent's table. The control handler never does I/O.
     unsafe {
-        let trace = std::env::var_os("WHATDID_TRACE_PIPE").is_some();
-        let handle = match GetStdHandle(slot) {
-            Ok(h) => h,
-            Err(e) => {
-                if trace {
-                    eprintln!("release_pipe slot={slot:?} GetStdHandle err={e:?}");
-                }
-                return;
-            }
+        let Ok(handle) = GetStdHandle(slot) else {
+            return;
         };
-        let ftype = GetFileType(handle);
-        if handle.is_invalid() || ftype != FILE_TYPE_PIPE {
-            if trace {
-                eprintln!(
-                    "release_pipe slot={slot:?} handle={handle:?} invalid={} ftype={ftype:?}",
-                    handle.is_invalid()
-                );
-            }
+        if handle.is_invalid() || GetFileType(handle) != FILE_TYPE_PIPE {
             return;
         }
         if others
             .iter()
             .any(|&id| GetStdHandle(id).is_ok_and(|h| !h.is_invalid() && h == handle))
         {
-            if trace {
-                eprintln!("release_pipe slot={slot:?} handle={handle:?} aliased");
-            }
             return;
         }
-        let set_res = SetStdHandle(slot, HANDLE::default());
-        let close_res = CloseHandle(handle);
-        if trace {
-            eprintln!(
-                "release_pipe slot={slot:?} handle={handle:?} set={set_res:?} close={close_res:?}"
-            );
-        }
+        let _ = SetStdHandle(slot, HANDLE::default());
+        let _ = CloseHandle(handle);
     }
 }
 
