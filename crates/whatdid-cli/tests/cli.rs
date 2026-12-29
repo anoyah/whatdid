@@ -237,7 +237,29 @@ fn missing_program() {
 #[test]
 fn syntax() {
     assert_eq!(cli().output().unwrap().status.code(), Some(2));
+    assert_eq!(cli().arg("--").output().unwrap().status.code(), Some(2));
+    assert_eq!(
+        cli().arg("--invalid").output().unwrap().status.code(),
+        Some(2)
+    );
     assert!(cli().arg("--help").output().unwrap().status.success());
+}
+
+#[cfg(unix)]
+#[test]
+fn command_only_preserves_child_options_with_or_without_separator() {
+    for separator in [false, true] {
+        let mut command = cli();
+        if separator {
+            command.arg("--");
+        }
+        let output = command
+            .args(["printf", "%s|", "--live", "--json", "--", "", "路径"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert_eq!(output.stdout, "--live|--json|--||路径|".as_bytes());
+    }
 }
 
 #[test]

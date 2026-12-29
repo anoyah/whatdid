@@ -92,6 +92,19 @@ fn rules(dir: &Path) -> io::Result<Option<Gitignore>> {
 
 impl Scope {
     pub fn scan(&self, cancelled: fn() -> bool) -> Snapshot {
+        let mut entries = BTreeMap::new();
+        let mut result = self.visit(cancelled, |path, entry| {
+            entries.insert(path.into_os_string(), entry);
+        });
+        result.entries = entries;
+        result
+    }
+
+    pub fn visit(
+        &self,
+        cancelled: fn() -> bool,
+        mut accept: impl FnMut(PathBuf, Entry),
+    ) -> Snapshot {
         let mut result = Snapshot::default();
         let mut budget = TEXT_BUDGET;
         let mut pending = vec![PathBuf::new()];
@@ -111,18 +124,22 @@ impl Scope {
                 {
                     matchers.insert(dir.clone(), matcher);
                 }
-                let mut names = Vec::new();
-                for entry in fs::read_dir(&absolute)? {
-                    if cancelled() {
-                        return Err(io::Error::other("interrupted"));
-                    }
-                    names.push(entry?.file_name());
-                }
+                let mut listing = fs::read_dir(&absolute)?;
                 // Only the diff text budget depends on traversal order.
+                let mut names = Vec::new();
                 if self.mode == Mode::Diff {
+                    for entry in listing.by_ref() {
+                        if cancelled() {
+                            return Err(io::Error::other("interrupted"));
+                        }
+                        names.push(entry?.file_name());
+                    }
                     names.sort_unstable();
                 }
-                Ok(names)
+                Ok(names
+                    .into_iter()
+                    .map(Ok)
+                    .chain(listing.map(|entry| entry.map(|e| e.file_name()))))
             })();
             let Ok(names) = list else {
                 result.errors += 1;
@@ -133,6 +150,13 @@ impl Scope {
                 if cancelled() {
                     return result;
                 }
+                let Ok(name) = name else {
+                    // Keep successful reads, but suppress inferred changes for
+                    // missing entries anywhere under this partial directory.
+                    result.errors += 1;
+                    result.skipped.insert(dir.clone());
+                    break;
+                };
                 if name.eq_ignore_ascii_case(".git") {
                     continue;
                 }
@@ -163,7 +187,7 @@ impl Scope {
                 } else {
                     match capture(&full, meta, self.mode, &mut budget, cancelled) {
                         Ok(entry) => {
-                            result.entries.insert(path.into_os_string(), entry);
+                            accept(path, entry);
                         }
                         Err(_) => {
                             result.errors += 1;

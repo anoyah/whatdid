@@ -2,6 +2,8 @@
 
 ## 0.6.1 — Unreleased
 
+- Store command metadata in a compact path buffer and compare during the second traversal. Build a lookup index only if traversal order diverges. Skip option parsing for unambiguous command-only invocations.
+
 - Fix live pause, idle input spinning on Darwin, raw terminal restoration on detach and fallback when the waiter cannot start. Add Windows console key handling (cross-checked at compile time only).
 - Share final accounting between live and standard commands. Stop observer sessions on root identity changes and Unix zombies. Windows now checks process signaling rather than treating exit 259 as running.
 - CLI change. Reject unavailable targets, PID zero and unsupported watch hash/diff requests with exit 2. Observer resource I/O now measures bytes since attachment. Missing baselines stay unavailable.

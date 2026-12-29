@@ -44,6 +44,18 @@ For a shell waiting on two concurrent one-second sleeps, ps at 300 ms and the ti
 
 ## Engineering and privacy review
 
+### Metadata follow-up
+
+The initial 0.6.1 implementation buffered directory names and held two ordered maps. Each value reserved fields for hashes and patches even in metadata mode. The revised command path streams directory entries, packs complete native path bytes and keeps the baseline in 4,096-row blocks. Comparison checks actual names, sizes and full native modification times. An order change activates an exact sorted index, with no reliance on stable enumeration. Changed sizes reuse row storage. A separate list holds additions. The detailed report is still sorted and complete.
+
+The path reconstruction in `metadata.rs` uses whole encodings captured in the same process. The path bytes and adjacent end offsets never move relative to each other. Sorting permutes only lookup indices. Regression coverage includes reordered names with common prefixes, block boundaries, Unicode, non-UTF-8 Linux deletions, timestamp-only changes, ignore-rule changes on either side, cancellation and JSON size accounting.
+
+Command-only invocations forward the OS argument vector directly. Wrapper flags, invalid options, help and missing commands still use clap. Two 300-trial passes showed a roughly 0.1 ms improvement for a bare command. The low-overhead control changed direction between passes. In the 10,000-modification shell workload the median outside the timed child interval fell from 959.322 to 864.986 ms. A separate three-run Python writer check still showed a higher worst paired delay. Tail variability remains open. See the [measurements](BENCHMARKS.md).
+
+The 100,000-file metadata fixture passed a 10,000,000-byte maximum total RSS check over ten measured runs per case. Unchanged directories peaked at 6,832,128 bytes and 10,000 modifications at 9,125,888 bytes. Hash, patch and live event modes use different storage. Very long paths, many ignored directories, additions and full change lists can exceed that budget. The implementation does not silently discard records to stay under a cap.
+
+### Workspace review
+
 - Eight crates keep platform calls, portable evidence, measurement, execution, file scanning, process tracking, rendering and CLI policy separate. Shared finalization now owns the final probe and reap. Shared scope construction, Linux traversal and key decoding remove duplicate paths. Direct dependency references and target gates were inspected. No unused direct dependency was identified. No dependency was added.
 - The live sampler reuses sample vector capacity. The UI releases its mutex before terminal writes. The waiter falls back to synchronous waiting if thread creation fails. Workers stop and join before reap. Large input batches discard their obsolete prefix once. Native directory entry keys avoid repeated component normalization. See [benchmarks](BENCHMARKS.md).
 - Reviewed FFI buffers, handle ownership, signal callbacks, terminal restoration and wait ordering. Unix closes owned tty descriptors on failure and drop. Windows owns process and snapshot handles. The remaining String formatting expectation is infallible for the standard String writer. Fixture unwraps are test-only. No exhaustive fault injection or leak detector run was performed.
@@ -52,7 +64,7 @@ For a shell waiting on two concurrent one-second sleeps, ps at 300 ms and the ti
 
 ## Verification and residual risks
 
-macOS arm64 passed formatting, strict workspace Clippy, 79 debug and 79 release tests, and the release build. The offline Rust 1.100 Linux arm64 container passed 82 tests. The staged source passed strict all-target Clippy for Linux x86_64 and arm64, macOS x86_64, Windows GNU x86_64 and Windows MSVC arm64. Cross-compilation does not exercise OS behavior. No push or hosted CI run was performed.
+After the metadata follow-up, macOS arm64 passed formatting, strict workspace Clippy, 84 debug and 84 release tests, and the release build. The offline Rust 1.100 Linux arm64 container passed 88 tests. Strict all-target Clippy passed for Linux x86_64 and arm64, macOS x86_64, Windows GNU x86_64 and Windows MSVC arm64. Cross-compilation does not exercise OS behavior. No push or hosted CI run was performed.
 
 A real directory observer saw 600 creations followed by SIGINT. JSON retained 512 additions, counted 88 dropped events and reported zero scan errors. HTML disclosed the same loss. A separate true invocation completed in 3,009,708 ns with zero samples and 983,040 bytes of final peak RSS. In a controlling PTY the fixed command dashboard emitted zero bytes during a 250 ms pause and restored the screen before the child printed its final line.
 

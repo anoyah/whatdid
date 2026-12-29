@@ -2,6 +2,8 @@
 
 ## 0.6.1 — local quality review, unreleased
 
+After the initial review, the command metadata path met the decimal 10 MB target on macOS arm64 for 100,000 short filenames. Maximum total RSS across ten measurements was 6,832,128 bytes unchanged and 9,125,888 bytes with 10,000 modifications. This result is specific to the [measured fixture](BENCHMARKS.md#metadata-scan-results).
+
 The [audit](AUDIT.md) maps shipped claims to implementations and evidence. [Benchmarks](BENCHMARKS.md) compare the two local release builds. The review covers live input, PID identity, missing counters, file event loss, snapshot costs, privacy and shared exit accounting.
 
 macOS arm64 and Linux arm64 have runtime coverage. Windows console input now has an implementation but still requires a native run. Hosted CI was not triggered. The earlier sections describe their respective versions.

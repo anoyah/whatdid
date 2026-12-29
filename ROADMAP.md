@@ -31,4 +31,6 @@ Keep whatdid as the working name. Review naming and command and package conflict
 - [x] Validate live TUI frame rendering, interactive tab/pause/scroll controls, bounded file event polling and independent read-only `--watch --pid` / `--root` observer sessions on Apple Silicon.
 - [ ] Verify Linux x86_64 and native Windows behavior, including terminal interrupts and early pipe closure.
 - [x] Measure wrapper RSS at 30 seconds and one-minute idle overhead on Apple Silicon.
+- [x] Benchmark compact metadata snapshots at 100,000 files, including 10,000 modifications, and compare default and low-overhead startup.
+- [ ] Characterize long-path trees and write-heavy tail latency across storage devices.
 - [ ] Repeat sustained CPU and memory measurements under load and validate Windows console input on native hardware.

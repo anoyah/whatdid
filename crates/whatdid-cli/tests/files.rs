@@ -124,6 +124,45 @@ fn human_folding_does_not_affect_json_or_pipes() {
 
 #[cfg(unix)]
 #[test]
+fn metadata_json_keeps_sorted_paths_and_exact_sizes() {
+    let dir = tempdir().unwrap();
+    for path in ["z", "a", "keep", "路径"] {
+        fs::write(dir.path().join(path), "abc").unwrap();
+    }
+    let out = cli()
+        .current_dir(dir.path())
+        .args([
+            "--files",
+            "--json",
+            "--",
+            "sh",
+            "-c",
+            "mv z b && printf x > a && printf xyz >> 路径",
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let files = &report["files"];
+    assert_eq!(files["scan_errors"], 0);
+    assert_eq!(files["delta_bytes"], 1);
+    let changes = files["changes"].as_array().unwrap();
+    assert_eq!(
+        changes
+            .iter()
+            .map(|c| c["path"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["a", "b", "z", "路径"]
+    );
+    assert_eq!(changes[0]["before_bytes"], 3);
+    assert_eq!(changes[0]["after_bytes"], 1);
+    assert!(changes[1]["before_bytes"].is_null());
+    assert!(changes[2]["after_bytes"].is_null());
+    assert_eq!(changes[3]["after_bytes"], 6);
+}
+
+#[cfg(unix)]
+#[test]
 fn flags_after_command_stay_with_child() {
     let out = cli()
         .args(["--json", "printf", "%s", "--files", "--hash", "--diff"])

@@ -8,7 +8,7 @@ use std::{
 };
 use whatdid_runner::Error;
 
-#[derive(Parser)]
+#[derive(Parser, Default)]
 #[command(
     name = "whatdid",
     version,
@@ -226,8 +226,23 @@ fn execute(args: Args) -> anyhow::Result<i32> {
     Ok(report.exit_code)
 }
 
+fn parse_cli(mut argv: Vec<OsString>) -> Args {
+    // With no wrapper flags the entire trailing argv belongs to the child.
+    // Leave all options, help, and missing-command diagnostics to clap.
+    let start = match argv.get(1) {
+        Some(arg) if arg == "--" && argv.len() > 2 => 2,
+        Some(arg) if !arg.as_encoded_bytes().starts_with(b"-") => 1,
+        _ => return Args::parse_from(argv),
+    };
+    argv.drain(..start);
+    Args {
+        command: argv,
+        ..Args::default()
+    }
+}
+
 fn main() {
-    let code = execute(Args::parse()).unwrap_or_else(|e| {
+    let code = execute(parse_cli(std::env::args_os().collect())).unwrap_or_else(|e| {
         let _ = writeln!(io::stderr(), "whatdid: {e}");
         125
     });

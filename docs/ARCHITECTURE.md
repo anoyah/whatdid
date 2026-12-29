@@ -4,6 +4,14 @@ In 0.6.1 both command paths join workers before passing the owned child to `what
 
 Snapshots compare native strings assembled from directory entry names. Only diff capture sorts each directory before reading, because traversal order determines which text fits the budget. Both event polling and command snapshots construct the same scope. Event retention bounds the final log, not the transient scan or detected batch.
 
+For command metadata comparisons, the first traversal appends each relative path's exact OS encoding to one byte buffer. Rows grow in blocks of 4,096 to avoid moving a large allocation. Each row stores its end offset, logical size and modification time. The second traversal compares each name with the next row. The first mismatch builds a sorted list of row indices for exact lookup.
+
+Each match replaces the original timestamp with an unchanged marker or the new file size. Only additions need new paths. Unmatched rows are deletions only outside skipped subtrees. Rows are released block by block while expanding changes into the portable report. No path hash, lossy conversion or temporary snapshot file is required.
+
+Hash and text modes keep their content maps. Live polling retains successive maps to establish the next baseline. Memory use still depends on path lengths, skipped subtrees and the number of changes presented in full. A directory read error marks the subtree partial and suppresses inferred changes for unseen names.
+
+At the CLI boundary a leading program or explicit separator followed by a command uses the default options and forwards the trailing OS strings directly. Clap handles all wrapper options and missing commands.
+
 Resource Analysis, Filesystem Impact and Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History and comparisons follow in v0.7.
 
 ## Live TUI and observer sessions

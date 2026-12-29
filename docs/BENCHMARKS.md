@@ -1,6 +1,48 @@
 # Performance goals
 
-## Local 0.6.1 comparison
+## 0.6.1 metadata follow-up
+
+The baseline for this section is the initial 0.6.1 commit dea3cc1. Both builds used the same stripped release profile, macOS 27.3.1 arm64, Apple M3 Pro, Rust 1.100.1 and Python 3.14.3. The release binary grew from 2,472,256 to 2,505,920 bytes. Reproduce with the original executable saved separately before rebuilding.
+
+```sh
+python3 scripts/bench_metadata.py --startup 300 --scans 10 --max-peak-bytes 10000000 target/pre-memory061 target/release/whatdid
+python3 scripts/bench_metadata.py --startup 300 --scans 0 target/release/whatdid target/pre-memory061
+```
+
+Each workload discards two warmups, then rotates direct, original and revised execution order. Times are wall-clock milliseconds. Paired overhead subtracts direct time within each triplet. Peak memory is the **maximum** Darwin wait4 ru_maxrss in bytes across measured runs. This conservative check includes the wrapper and may reflect waited children. No peak subtraction is used. The budget is decimal 10 MB. P95 uses nearest rank, so for ten trials it is the slowest observation.
+
+The fixture holds 100,000 flat files named 0 through 99999. The unchanged case runs /usr/bin/true. For changes, a shell loop appends two bytes to each of 10,000 existing files per invocation. A shell builtin keeps the child's own peak small enough to check the memory budget. The harness validates change counts and rejects partial reports. The previous Python writer itself exceeded 10 MB, so its timings and peaks are kept separate below. Filesystem caches, delayed writes and competing work are uncontrolled.
+
+### Metadata scan results
+
+| 100k files | Median wall ms | P95 wall ms | Median user ms | Median system ms | Max RSS bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct true | 3.093 | 3.561 | 0.732 | 1.140 | 983,040 |
+| Unchanged, original | 1,003.762 | 1,236.034 | 188.964 | 797.845 | 48,758,784 |
+| Unchanged, revised | 829.002 | 1,146.546 | 52.208 | 749.998 | 6,832,128 |
+| Direct writer | 461.384 | 586.719 | 93.649 | 357.511 | 2,326,528 |
+| 10k modifications, original | 1,426.643 | 1,611.600 | 274.495 | 1,136.745 | 50,790,400 |
+| 10k modifications, revised | 1,333.824 | 1,476.525 | 147.817 | 1,149.125 | 9,125,888 |
+
+Both cases passed the 10,000,000-byte limit without subtracting child usage. Peak RSS fell 86.0% and 82.0% respectively. Median elapsed time fell 17.4% and 6.5%. An intermediate build with a growing row vector reached 9,191,424 and 10,289,152 bytes. Fixed blocks and reusing matched rows for new sizes removed that transient peak. These measurements cover short numeric paths, ordinary metadata mode and terminal summaries. They do not bound arbitrary paths, content capture, live polling, redirected JSON or a report containing 100,000 changes.
+
+To separate the writer from the wrapper, each trial also subtracts the rounded Wall field for that same invocation from its externally measured time. This estimates setup, both scans, comparison, report and teardown. In the modification runs its median fell from 959.322 to 864.986 ms and P95 from 1,011.379 to 899.765 ms. Meanwhile the wrapped writer median rose from 457.675 to 471.250 ms. Even without observation the writer ranged up to 586.719 ms. The smaller user CPU cost is consistent with less indexing and allocation. System time and storage activity remain variable. Ten samples cannot establish a stable tail bound.
+
+For continuity, `python3 scripts/bench.py target/pre-memory061 target/release/whatdid` repeated the original Python append workload. Across three trials, median wall time fell from 1,360.970 to 1,316.959 ms and median paired extra time fell from 950.177 to 898.664 ms. The slowest paired delta increased from 1,017.006 to 1,079.736 ms. This does not demonstrate elimination of stalls. Median peak RSS was 13.156 MiB direct, 46.906 MiB before and 13.281 MiB after. These values include the Python workload. The unchanged comparison in the same run measured 46.500 and 6.484 MiB respectively.
+
+### Startup investigation
+
+Each cell shows the paired median and P95 overhead in ms for 300 warm launches of /usr/bin/true. The second pass reverses the binary arguments. All four cells in each row use the same invocation syntax.
+
+| Syntax | Original pass 1 | Revised pass 1 | Original pass 2 | Revised pass 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Direct program argument | 2.736 / 3.764 | 2.639 / 3.790 | 2.768 / 4.151 | 2.663 / 3.806 |
+| Explicit -- separator | 2.484 / 3.850 | 2.475 / 3.541 | 2.872 / 4.029 | 2.857 / 3.769 |
+| --low-overhead -- | 2.562 / 3.667 | 2.670 / 3.669 | 2.878 / 3.977 | 2.848 / 3.890 |
+
+The earlier 0.031 ms increase against 0.6.0 was smaller than the variation between passes. No file index exists on this path. Bypassing clap for a leading command reduced median overhead by approximately 0.1 ms in both passes. With an explicit separator the difference was at most 0.015 ms. The low-overhead control still uses clap and skips the sampler. Its difference changed sign, so these data do not isolate a persistent regression in sampling or justify changing accounting.
+
+## Initial 0.6.1 comparison against 0.6.0
 
 Apple M3 Pro, macOS 27.3.1 arm64, Rust 1.100.1, Python 3.14.3. Both binaries were built locally with the workspace release profile (thin LTO, stripped, compiler cache disabled). The original 45d32a1 executable was saved before edits. Size changed from **2,472,272 to 2,472,256 bytes**. The pre-existing Windows-only local edit does not enter these macOS builds.
 
@@ -50,7 +92,7 @@ The two 60-second scenarios ran separately with each triplet sleeping concurrent
 
 ### Interpretation
 
-Metadata scans use a single temporary directory and --root. Estimated effective throughput (twice the file count divided by wrapped wall time) rose from 205k to 255k entries/s at 10k and from 210k to 235k at 100k. This includes process startup, comparison and rendering. The 100k median fell 10.4% and peak RSS fell 17.0%. The full snapshots still exceed the 10 MB goal on large directories.
+Metadata scans use a single temporary directory and --root. Estimated effective throughput (twice the file count divided by wrapped wall time) rose from 205k to 255k entries/s at 10k and from 210k to 235k at 100k. This includes process startup, comparison and rendering. The 100k median fell 10.4% and peak RSS fell 17.0%. These earlier snapshots exceeded the 10 MB goal on large directories.
 
 The change-heavy case showed no reliable wall-time gain. An earlier trial overlapping compilation measured 2,325.345 → 3,036.561 ms. A repeat after compilation measured 1,405.312 → 1,685.068 ms before the last Unix TTY fix. The table uses the final binary and shows a small increase in paired overhead. These warm-cache runs share a machine with other activity. There is no guarantee of improvement for cold disks, nested projects, hash/diff workloads or other operating systems.
 

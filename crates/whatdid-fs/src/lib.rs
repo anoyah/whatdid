@@ -1,5 +1,6 @@
 //! Opt-in comparisons of regular files within one observation root.
 mod events;
+mod metadata;
 mod snapshot;
 #[cfg(test)]
 mod tests;
@@ -18,8 +19,13 @@ pub enum Mode {
 
 pub struct Observation {
     scope: Scope,
-    before: Snapshot,
+    before: Baseline,
     report: FileImpact,
+}
+
+enum Baseline {
+    Metadata(metadata::Index),
+    Content(Snapshot),
 }
 
 impl Scope {
@@ -53,7 +59,10 @@ impl Observation {
     ) -> io::Result<Self> {
         let label = display(root);
         let scope = Scope::new(root, exclusions, gitignore, mode)?;
-        let before = scope.scan(|| false);
+        let before = match mode {
+            Mode::Metadata => Baseline::Metadata(metadata::Index::capture(&scope)),
+            Mode::Hash | Mode::Diff => Baseline::Content(scope.scan(|| false)),
+        };
         let report = FileImpact {
             root: label,
             gitignore,
@@ -78,6 +87,10 @@ impl Observation {
             before,
             mut report,
         } = self;
+        let before = match before {
+            Baseline::Metadata(index) => return index.compare(&scope, report, cancelled),
+            Baseline::Content(snapshot) => snapshot,
+        };
         let mut after = scope.scan(cancelled);
         report.scan_errors = before.errors + after.errors;
         if cancelled() {
@@ -97,10 +110,7 @@ impl Observation {
             }
             if let Some(n) = &new
                 && old.size == n.size
-                && match scope.mode {
-                    Mode::Metadata => old.modified == n.modified,
-                    _ => old.hash == n.hash,
-                }
+                && old.hash == n.hash
             {
                 continue;
             }
@@ -150,32 +160,14 @@ fn record(
     new: Option<Entry>,
     budget: &mut usize,
 ) {
-    let kind = if old.is_none() {
-        report.added += 1;
-        ChangeKind::Added
-    } else if new.is_none() {
-        report.deleted += 1;
-        ChangeKind::Deleted
-    } else {
-        report.modified += 1;
-        ChangeKind::Modified
-    };
-    let before_bytes = old.as_ref().map(|e| e.size);
-    let after_bytes = new.as_ref().map(|e| e.size);
-    let delta_bytes = i128::from(after_bytes.unwrap_or(0)) - i128::from(before_bytes.unwrap_or(0));
-    report.delta_bytes += delta_bytes;
-    let mut change = FileChange {
-        path: display(path),
-        path_bytes_hex: path_hex(path),
-        kind,
-        before_bytes,
-        after_bytes,
-        delta_bytes,
-        before_hash: old.as_ref().and_then(|e| e.hash.map(|h| h.to_string())),
-        after_hash: new.as_ref().and_then(|e| e.hash.map(|h| h.to_string())),
-        diff: None,
-        diff_omitted: None,
-    };
+    let mut change = file_change(
+        report,
+        path,
+        old.as_ref().map(|e| e.size),
+        new.as_ref().map(|e| e.size),
+    );
+    change.before_hash = old.as_ref().and_then(|e| e.hash.map(|h| h.to_string()));
+    change.after_hash = new.as_ref().and_then(|e| e.hash.map(|h| h.to_string()));
     if report.mode == "diff" {
         match patch(old.as_ref(), new.as_ref(), budget) {
             Ok(text) => change.diff = Some(text),
@@ -183,6 +175,38 @@ fn record(
         }
     }
     report.changes.push(change);
+}
+
+fn file_change(
+    report: &mut FileImpact,
+    path: &Path,
+    before_bytes: Option<u64>,
+    after_bytes: Option<u64>,
+) -> FileChange {
+    let kind = if before_bytes.is_none() {
+        report.added += 1;
+        ChangeKind::Added
+    } else if after_bytes.is_none() {
+        report.deleted += 1;
+        ChangeKind::Deleted
+    } else {
+        report.modified += 1;
+        ChangeKind::Modified
+    };
+    let delta_bytes = i128::from(after_bytes.unwrap_or(0)) - i128::from(before_bytes.unwrap_or(0));
+    report.delta_bytes += delta_bytes;
+    FileChange {
+        path: display(path),
+        path_bytes_hex: path_hex(path),
+        kind,
+        before_bytes,
+        after_bytes,
+        delta_bytes,
+        before_hash: None,
+        after_hash: None,
+        diff: None,
+        diff_omitted: None,
+    }
 }
 
 fn patch(

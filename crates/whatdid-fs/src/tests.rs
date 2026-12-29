@@ -58,6 +58,63 @@ fn metadata_uses_logical_sizes_and_relative_paths() {
 }
 
 #[test]
+fn metadata_preserves_mtime_and_skips_hidden_subtrees_on_either_side() {
+    let d = tempdir().unwrap();
+    let root = d.path();
+    for folder in ["before", "after"] {
+        fs::create_dir(root.join(folder)).unwrap();
+        fs::write(root.join(folder).join("item"), b"x").unwrap();
+    }
+    let item = root.join("多字节");
+    fs::write(&item, b"abc").unwrap();
+    let rules = root.join(".gitignore");
+    fs::write(&rules, "before/\n").unwrap();
+    let scan = start(root, Mode::Metadata);
+    fs::write(rules, "after/\n").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&item)
+        .unwrap()
+        .set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000))
+        .unwrap();
+    let report = scan.finish(|| false);
+    assert_eq!((report.added, report.modified, report.deleted), (0, 2, 0));
+    assert_eq!(report.changes[1].path, "多字节");
+    assert_eq!(report.changes[1].delta_bytes, 0);
+    let empty = tempdir().unwrap();
+    assert_eq!(
+        start(empty.path(), Mode::Metadata)
+            .finish(|| true)
+            .scan_errors,
+        1
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn deleted_metadata_names_preserve_distinct_raw_bytes() {
+    use std::os::unix::ffi::OsStrExt;
+    let dir = tempdir().unwrap();
+    let paths = [b"x\xfe", b"x\xff"].map(|name| dir.path().join(std::ffi::OsStr::from_bytes(name)));
+    for path in &paths {
+        fs::write(path, b"abc").unwrap();
+    }
+    let scan = start(dir.path(), Mode::Metadata);
+    for path in paths {
+        fs::remove_file(path).unwrap();
+    }
+    let report = scan.finish(|| false);
+    let mut ids: Vec<_> = report
+        .changes
+        .iter()
+        .map(|c| c.path_bytes_hex.as_deref().unwrap())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["78fe", "78ff"]);
+    assert_eq!((report.deleted, report.delta_bytes), (2, -6));
+}
+
+#[test]
 fn hashes_detect_equal_size_and_timestamp() {
     let d = tempdir().unwrap();
     let path = d.path().join("item");
