@@ -12,6 +12,10 @@ categories = ["command-line-utilities", "development-tools::profiling"]
 name = "whatdid"
 path = "src/main.rs"
 
+[features]
+default = ["history"]
+history = ["dep:whatdid-history"]
+
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
@@ -22,7 +26,7 @@ whatdid-runner = { path = "../whatdid-runner" }
 whatdid-report = { path = "../whatdid-report" }
 whatdid-platform = { path = "../whatdid-platform" }
 whatdid-fs = { path = "../whatdid-fs" }
-whatdid-history = { path = "../whatdid-history" }
+whatdid-history = { path = "../whatdid-history", optional = true }
 whatdid-session = { path = "../whatdid-session" }
 serde_json.workspace = true
 

@@ -2,6 +2,14 @@
 
 `whatdid` is not yet published to public package registries. This document describes the prepared distribution templates and release workflow for v0.9.0 onward.
 
+## Lean build (without bundled SQLite)
+
+The default build enables SQLite history (`default = ["history"]`). For minimal CI or container binaries (~40% smaller on macOS arm64):
+
+```sh
+cargo build --release --locked --no-default-features -p whatdid-cli
+```
+
 ## Shell completions
 
 Generate completions dynamically from the CLI flags:

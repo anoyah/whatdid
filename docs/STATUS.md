@@ -1,5 +1,9 @@
 # Status
 
+## 1.2.0 — implemented locally, unreleased
+
+SQLite history is now an optional Cargo feature (`default = ["history"]`) in `whatdid-cli`. The stripped lean release build (`--no-default-features`) dropped from `4,705,232` to `2,823,680` bytes (-40.0%) on Apple Silicon macOS. Both default (122 tests) and lean (46 CLI tests) builds pass strict Clippy and test suites.
+
 ## 1.1.0 — implemented locally, unreleased
 
 Added read-only MCP `whatdid_regression_check` (7 tools total), reusable PR benchmark regression gate workflow ([`.github/workflows/benchmark-pr.yml`](../.github/workflows/benchmark-pr.yml)), tool comparison guide ([COMPARISON.md](COMPARISON.md)) and deep-path / write-heavy release observations ([BENCHMARKS.md](BENCHMARKS.md)).

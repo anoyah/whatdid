@@ -1,14 +1,21 @@
 use std::ffi::OsStr;
+#[cfg(feature = "history")]
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+#[cfg(not(feature = "history"))]
+use std::io::{self, Write};
+use std::path::Path;
+#[cfg(feature = "history")]
+use std::path::PathBuf;
 use whatdid_core::Report;
-use whatdid_core::history::{
-    HistoryQuery, RecordOptions, RetentionPolicy, RunSource, StatusFilter,
-};
+#[cfg(feature = "history")]
+use whatdid_core::history::{HistoryQuery, RecordOptions, RetentionPolicy};
+use whatdid_core::history::{RunSource, StatusFilter};
+#[cfg(feature = "history")]
 use whatdid_history::{
     HistoryStore, default_db_path, now_ms, parse_compare_spec, parse_since, sanitize_program,
 };
 
+#[cfg_attr(not(feature = "history"), allow(dead_code))]
 pub struct HistoryCliOptions<'a> {
     pub db: Option<&'a Path>,
     pub list: bool,
@@ -44,6 +51,7 @@ impl HistoryCliOptions<'_> {
     }
 }
 
+#[cfg(feature = "history")]
 pub fn resolve_db_path(explicit: Option<&Path>) -> Result<PathBuf, String> {
     if let Some(p) = explicit {
         return Ok(p.to_path_buf());
@@ -53,6 +61,7 @@ pub fn resolve_db_path(explicit: Option<&Path>) -> Result<PathBuf, String> {
     })
 }
 
+#[cfg_attr(not(feature = "history"), allow(dead_code))]
 pub struct RecordRequest<'a> {
     pub explicit_db: Option<&'a Path>,
     pub source: RunSource,
@@ -63,6 +72,7 @@ pub struct RecordRequest<'a> {
     pub keep_last: Option<usize>,
 }
 
+#[cfg(feature = "history")]
 pub fn record_run(report: &Report, req: &RecordRequest<'_>) -> Result<i64, String> {
     let path = resolve_db_path(req.explicit_db)?;
     let store = HistoryStore::open(&path).map_err(|e| e.to_string())?;
@@ -89,6 +99,21 @@ pub fn record_run(report: &Report, req: &RecordRequest<'_>) -> Result<i64, Strin
     Ok(id)
 }
 
+#[cfg(not(feature = "history"))]
+pub fn record_run(_report: &Report, _req: &RecordRequest<'_>) -> Result<i64, String> {
+    Err("built without the 'history' feature (rebuild with default features to enable SQLite history)".into())
+}
+
+#[cfg(not(feature = "history"))]
+pub fn run_action(_opts: HistoryCliOptions<'_>, _width: usize, _ascii: bool, _color: bool) -> i32 {
+    let _ = writeln!(
+        io::stderr(),
+        "whatdid: built without the 'history' feature (rebuild with default features to enable SQLite history)"
+    );
+    2
+}
+
+#[cfg(feature = "history")]
 pub fn run_action(opts: HistoryCliOptions<'_>, width: usize, ascii: bool, color: bool) -> i32 {
     let path = match resolve_db_path(opts.db) {
         Ok(p) => p,

@@ -1,7 +1,12 @@
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(feature = "history")]
+use serde_json::json;
 use std::fs;
+#[cfg(feature = "history")]
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Command;
+#[cfg(feature = "history")]
+use std::process::Stdio;
 
 fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_whatdid"))
@@ -84,6 +89,7 @@ fn session_outside_git_repo_returns_exit_2() {
     assert_eq!(out.status.code(), Some(2));
 }
 
+#[cfg(feature = "history")]
 #[test]
 fn mcp_stdio_readonly_protocol_and_tools() {
     let dir = tempfile::tempdir().unwrap();

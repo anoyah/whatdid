@@ -24,6 +24,13 @@ Apple Silicon macOS (arm64), `target/release/whatdid` (warm cache):
 
 Note: `--bench` does not run `--files` snapshots inside each iteration; the deep-tree row was timed externally around `whatdid --files --root`.
 
+### 1.2.0 optional `history` feature size comparison
+
+| Build (`cargo build --release -p whatdid-cli`) | Stripped binary size | Delta |
+| --- | ---: | ---: |
+| Default (`history` enabled, bundled SQLite 3) | 4,705,232 bytes (~4.49 MiB) | baseline |
+| Lean (`--no-default-features`, no SQLite) | 2,823,680 bytes (~2.69 MiB) | -1,881,552 bytes (-40.0%) |
+
 ## 0.6.1 metadata follow-up
 
 The baseline for this section is the initial 0.6.1 commit dea3cc1. Both builds used the same stripped release profile, macOS 27.3.1 arm64, Apple M3 Pro, Rust 1.100.1 and Python 3.14.3. The release binary grew from 2,472,256 to 2,505,920 bytes. Reproduce with the original executable saved separately before rebuilding.

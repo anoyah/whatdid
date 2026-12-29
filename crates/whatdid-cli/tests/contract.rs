@@ -67,41 +67,44 @@ fn json_outputs_conform_to_required_schema_keys() {
     assert_required_keys(&bench, &bench_schema, "BenchmarkReport");
 
     // 3. History schema
-    let dir = tempfile::tempdir().unwrap();
-    let db = dir.path().join("h.db");
-    assert_eq!(
-        bin()
+    #[cfg(feature = "history")]
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("h.db");
+        assert_eq!(
+            bin()
+                .args([
+                    "--record",
+                    "--history-db",
+                    db.to_str().unwrap(),
+                    "--",
+                    "sh",
+                    "-c",
+                    "exit 0",
+                ])
+                .output()
+                .unwrap()
+                .status
+                .code(),
+            Some(0)
+        );
+        let history_schema: Value =
+            serde_json::from_slice(&bin().args(["--schema", "history"]).output().unwrap().stdout)
+                .unwrap();
+        let show_out = bin()
             .args([
-                "--record",
+                "--history-show",
+                "1",
+                "--json",
                 "--history-db",
                 db.to_str().unwrap(),
-                "--",
-                "sh",
-                "-c",
-                "exit 0",
             ])
             .output()
-            .unwrap()
-            .status
-            .code(),
-        Some(0)
-    );
-    let history_schema: Value =
-        serde_json::from_slice(&bin().args(["--schema", "history"]).output().unwrap().stdout)
             .unwrap();
-    let show_out = bin()
-        .args([
-            "--history-show",
-            "1",
-            "--json",
-            "--history-db",
-            db.to_str().unwrap(),
-        ])
-        .output()
-        .unwrap();
-    assert_eq!(show_out.status.code(), Some(0));
-    let rec: Value = serde_json::from_slice(&show_out.stdout).unwrap();
-    assert_required_keys(&rec, &history_schema, "HistoryRecord");
+        assert_eq!(show_out.status.code(), Some(0));
+        let rec: Value = serde_json::from_slice(&show_out.stdout).unwrap();
+        assert_required_keys(&rec, &history_schema, "HistoryRecord");
+    }
 
     // 4. Session schema (on this git repo)
     if Command::new("git").arg("--version").output().is_ok() {

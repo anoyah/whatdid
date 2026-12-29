@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — Unreleased
+
+- Make SQLite history an optional Cargo feature (`default = ["history"]`) in `crates/whatdid-cli`.
+- Building with `--no-default-features` omits bundled SQLite 3 and shrinks the stripped macOS arm64 release binary from `4,705,232` to `2,823,680` bytes (**-40.0%**).
+- In lean builds, history CLI actions exit with status `2` and an explicit diagnostic, and `--mcp` advertises only `whatdid_session_summary`.
+
 ## 1.1.0 — Unreleased
 
 - Add `whatdid_regression_check` to the read-only MCP server (`--mcp`) to compare the latest recorded run against the median of prior matching runs (now 7 strictly read-only MCP tools).

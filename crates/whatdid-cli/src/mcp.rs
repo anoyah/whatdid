@@ -1,9 +1,13 @@
+#[cfg(feature = "history")]
 use crate::history::resolve_db_path;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
+#[cfg(feature = "history")]
 use whatdid_core::bench::{BenchStats, RegressionCheck};
+#[cfg(feature = "history")]
 use whatdid_core::history::{HistoryQuery, StatusFilter};
+#[cfg(feature = "history")]
 use whatdid_history::{HistoryStore, now_ms, parse_compare_spec, parse_since};
 
 const PROTOCOL_VERSION: &str = "2024-11-05";
@@ -123,17 +127,25 @@ fn tool_definitions() -> Value {
         "idempotentHint": true,
         "openWorldHint": false
     });
-    json!([
-        {
-            "name": "whatdid_session_summary",
-            "description": "Summarize Git working tree status, line changes, and language breakdown for the configured root directory (read-only).",
-            "annotations": ro,
-            "inputSchema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-            }
-        },
+    #[cfg_attr(not(feature = "history"), allow(unused_mut))]
+    let mut tools = vec![json!({
+        "name": "whatdid_session_summary",
+        "description": "Summarize Git working tree status, line changes, and language breakdown for the configured root directory (read-only).",
+        "annotations": ro,
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+        }
+    })];
+    #[cfg(feature = "history")]
+    tools.extend(history_tool_definitions(&ro));
+    Value::Array(tools)
+}
+
+#[cfg(feature = "history")]
+fn history_tool_definitions(ro: &Value) -> Vec<Value> {
+    let val = json!([
         {
             "name": "whatdid_history_list",
             "description": "Query recorded command runs from local SQLite history (read-only; never exposes arguments or environment).",
@@ -219,18 +231,36 @@ fn tool_definitions() -> Value {
                 "additionalProperties": false
             }
         }
-    ])
+    ]);
+    val.as_array().cloned().unwrap_or_default()
 }
 
 fn call_tool(name: &str, args: &Value, root: &Path, explicit_db: Option<&Path>) -> Value {
-    match name {
-        "whatdid_session_summary" => match whatdid_session::summarize_git(root) {
+    if name == "whatdid_session_summary" {
+        return match whatdid_session::summarize_git(root) {
             Ok(summary) => match whatdid_report::session::json(&summary) {
                 Ok(text) => tool_ok(text),
                 Err(e) => tool_err(format!("serialization error: {e}")),
             },
             Err(e) => tool_err(e.to_string()),
-        },
+        };
+    }
+    #[cfg(feature = "history")]
+    {
+        call_history_tool(name, args, explicit_db)
+    }
+    #[cfg(not(feature = "history"))]
+    {
+        let _ = (args, explicit_db);
+        tool_err(format!(
+            "tool '{name}' unavailable: binary built without the 'history' feature"
+        ))
+    }
+}
+
+#[cfg(feature = "history")]
+fn call_history_tool(name: &str, args: &Value, explicit_db: Option<&Path>) -> Value {
+    match name {
         "whatdid_history_list" => {
             let store = match open_store(explicit_db) {
                 Ok(s) => s,
@@ -377,6 +407,7 @@ fn call_tool(name: &str, args: &Value, root: &Path, explicit_db: Option<&Path>) 
     }
 }
 
+#[cfg(feature = "history")]
 fn open_store(explicit_db: Option<&Path>) -> Result<HistoryStore, String> {
     let path = resolve_db_path(explicit_db)?;
     if !path.exists() {
@@ -388,6 +419,7 @@ fn open_store(explicit_db: Option<&Path>) -> Result<HistoryStore, String> {
     HistoryStore::open(&path).map_err(|e| e.to_string())
 }
 
+#[cfg(feature = "history")]
 fn parse_query(args: &Value, default_limit: usize) -> Result<HistoryQuery, String> {
     let program = args
         .get("program")
