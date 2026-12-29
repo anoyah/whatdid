@@ -1,0 +1,23 @@
+# Architecture
+
+Resource Analysis, Filesystem Impact and the planned Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History and comparisons follow in v0.7.
+
+## Filesystem observation
+
+The CLI wraps the existing timed runner with optional whatdid-fs snapshots. Only portable FileImpact and FileChange values cross into presentation. The scanner walks iteratively with native path keys and per-directory ignore matchers. It tracks skipped ancestors to avoid reporting an unreadable subtree as deleted. Metadata is the default file mode. Content modes stream BLAKE3 in 32 KiB chunks and retain bounded UTF-8 text only for requested diffs. Snapshot maps scale with the number of paths. No snapshots are persisted.
+
+The post-run signal handler can cancel scanning after the child exits. A partial comparison reports issues without replacing the child's status. The report crate escapes terminal control characters, handles display width and folds groups only in human output. JSON retains the sorted change list.
+
+The CLI parses OS strings and selects output policy. The runner spawns one foreground command and times it with a monotonic clock. Platform code collects final OS accounting and handles interrupts. Core defines the portable report. The report crate renders it without executing commands.
+
+Windows releases unused, non-aliased standard pipe handles after the child inherits its copies. Shared handles remain open so diagnostics and JSON output can still be written.
+
+Unix uses nix to call posix_spawn with explicit PATH search and native argument bytes. The single-use wrapper redirects its unused standard input and output to /dev/null after launch to release pipe endpoints. JSON mode keeps the wrapper's stdout. The runner must therefore run in a dedicated CLI process.
+
+Unix waitid with WNOWAIT lets the wrapper stop signal forwarding while the PID is still reserved. wait4 reaps the child and collects exit status and usage. Darwin reports bytes and Linux reports KiB. Windows uses Command and reads process times and peak working set through the child handle.
+
+## Resource sampling
+
+The runner owns a scoped worker borrowing the child. The main thread blocks on exit, records wall time, disconnects the worker's channel to wake it immediately, then joins before final I/O collection and reaping. This keeps PID or handle ownership valid. If worker creation fails, final accounting can still succeed. Low-overhead mode skips the worker and I/O probes.
+
+whatdid-platform returns optional cumulative counters. macOS converts Mach ticks with the host timebase. Linux uses /proc stat fields with the kernel tick frequency and page size. Windows uses process times, working set and I/O counters. whatdid-monitor computes deltas and adaptive intervals, thinning retained points by a factor of two at capacity. whatdid-report converts cumulative transfers to rates for display. No background service or persistent history is involved.

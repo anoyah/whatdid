@@ -1,0 +1,51 @@
+# whatdid
+
+**DevTools for your terminal.**
+
+Understand what happens when you run a command.
+
+终端里的开发者工具，帮你看清一条命令运行时发生了什么。[English](README.md)
+
+## 产品方向
+
+- **资源分析**：查看 CPU、内存、I/O 和资源趋势。
+- **文件系统影响**：比较命令前后的快照，查看文件增删改、逻辑字节变化和可选文本差异。
+- **执行时间轴**：计划在 v0.4 展示进程树及子进程生命周期。
+- **可视化报告**：从终端摘要开始，计划在 v0.5 提供独立 HTML 报告，在 v0.6 提供实时 TUI。
+
+项目暂用 whatdid，正式发布前再统一评估名称。
+
+命令结束后查看耗时、平均 CPU 使用率、CPU 时间、峰值驻留内存、I/O 计数和趋势图。单个可执行文件，默认无需配置、联网、管理员权限或后台服务，不写项目日志。
+
+安装 Rust Stable 后，在仓库根目录执行
+
+```sh
+cargo install --path crates/whatdid-cli --locked
+whatdid cargo build
+whatdid --low-overhead -- git status
+whatdid --ascii -- git status
+whatdid --json -- cargo test > report.json
+```
+
+默认摘要写入 stderr，保留 stdout 管道和命令退出码。JSON 模式独占 stdout，子命令的两路输出都写入 stderr。报告不含命令参数和环境变量，子命令自身仍可能输出敏感信息。支持 NO_COLOR。缺失指标显示 N/A 或 null。
+
+## 查看文件变化
+
+```sh
+whatdid --files -- cargo build
+whatdid --hash --root src -- cargo fmt
+whatdid --diff --root src --exclude '*.generated.rs' -- cargo fmt
+whatdid --json --files -- npm install
+```
+
+默认不扫描。使用 `--files` 按大小和修改时间比较普通文件，`--hash` 改用 BLAKE3 校验，`--diff` 另附有限长度的文本差异。后两项会读取文件内容。默认观察当前目录，`--root` 只改变观察范围，子命令仍在原目录运行。默认遵守范围内的嵌套 .gitignore 规则，可用 `--no-gitignore` 关闭。可重复传入 `--exclude` 排除路径。
+
+报告中的 `+`、`~`、`-` 分别表示新增、修改、删除。空间变化按文件逻辑字节计算。大目录在终端折叠，JSON 保留完整变化清单。快照无法判断改动来源，也可能漏掉执行期间创建后又删除的文件。分享报告前请检查路径、哈希和差异中的敏感信息。详见[范围和限制](docs/CLI.md#filesystem-impact)。
+
+## 如何阅读资源报告
+
+单个 CPU 核心满载为 100%，多线程可以超过 100%。趋势图从左到右显示直接启动进程的 CPU、驻留内存、读写速率。默认从 100 ms 间隔开始，长任务自动降低采样频率。短命令样本不足时不绘图。`--low-overhead` 跳过周期采样和 I/O 探测，保留最终资源统计。
+
+I/O 受系统记账和缓存影响，Windows 还包含非磁盘传输。`~Read` 和 `~Write` 表示只能取得退出前的计数。JSON 的 `resources.samples` 最多保留 512 个带时间戳的样本。详见[实测报告示例](README.md#reading-a-resource-report)。
+
+参见 [命令说明](docs/CLI.md)、[平台限制](docs/STATUS.md) 和 [路线图](ROADMAP.md)。可选用 [MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE) 许可。

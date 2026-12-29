@@ -1,0 +1,69 @@
+# Command line
+
+`whatdid [--ascii] [--json] [--low-overhead] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
+
+Options after PROGRAM belong to the child. Use -- before ambiguous program names. Shell syntax requires explicitly running a shell. stdin is inherited. Human mode inherits stdout and stderr and appends the summary to stderr. NO_COLOR disables styling. Redirected summaries use plain ASCII.
+
+With --json, stdout contains one JSON object followed by a newline. Both child output streams inherit stderr. The original fields exit_code, signal (Unix number or null), elapsed_ns, user_cpu_ns, system_cpu_ns and peak_memory_bytes remain at the top level. Version 0.2 adds resources. Missing measurements are null. The protocol is experimental.
+
+Normal exit codes pass through. Unix signals map to 128 plus the signal number. Missing executables return 127, other launch failures 126, internal errors 125 and syntax errors 2. CLI errors before execution are diagnostics on stderr without a measurement report.
+
+## Examples
+
+On Unix, executable scripts need a valid shebang or an explicitly named interpreter. The launcher searches PATH for bare program names. With PATH unset it searches /usr/bin and /bin. When consuming JSON, keep stderr separate from stdout. Merging them with 2>&1 also merges child output into the report stream.
+
+```sh
+whatdid cargo build
+whatdid npm install
+whatdid --low-overhead -- cargo build
+whatdid -- git ls-files | wc -l
+whatdid --json -- cargo test > report.json
+NO_COLOR=1 whatdid --ascii -- git status
+```
+
+Wall time includes process launch and waiting. User and System are CPU durations. Peak RSS is displayed in MiB. Unix accounting can include waited descendants according to OS rules. Windows measures the launched process. Neither measures simultaneous process-tree memory.
+
+On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
+
+## Filesystem Impact
+
+Without file options, whatdid performs no directory scans and omits the JSON files field. Any option in this table enables observation. Options must precede PROGRAM.
+
+| Option | Behavior |
+| --- | --- |
+| --files | Compare file lengths and modification times. Equal sizes and preserved or coarse timestamps can hide changes. |
+| --hash | Stream file contents through BLAKE3. Content equality suppresses timestamp-only changes. |
+| --diff | Include BLAKE3 and bounded unified text hunks for additions, modifications and deletions. |
+| --root DIR | Observe an existing directory, defaulting to the launch directory. The child working directory stays unchanged. |
+| --exclude GLOB | Repeat to exclude gitignore-style patterns. Quote globs. Negation and comment patterns are rejected. |
+| --no-gitignore | Disable .gitignore filtering within the root. Custom exclusions still apply. |
+
+The most detailed requested mode wins. File options also work with --low-overhead, which only controls resource sampling. An invalid root or exclusion prevents launch and returns 2. The pre-scan finishes before wall timing starts. The post-scan starts after exit, even for a failed command. Snapshot time adds to user-visible latency.
+
+Only regular files count, including hidden files. The root is resolved once. Descendant links, Windows reparse points, special files, empty directories and .git entries are skipped. Nested .gitignore rules apply even without a repository. Rules above the root, global Git ignores and index state are not consulted. Ignored directories are pruned. A path skipped on either scan is excluded from comparison. Unreadable paths, invalid or oversized ignore files (over 1 MiB) and detected races can produce partial results. Check scan_errors before interpreting an empty list.
+
+The terminal shows the requested root, +added, ~modified, -deleted and the signed net change in logical file bytes. Hard links count per path. Sparse allocation, compression and shared blocks can make physical usage differ. Top-level directories with more than five changes are folded. Up to 12 rows and 60 patch lines are shown. Use --json for the full change list. Keep redirected output outside the observed directory or exclude it.
+
+The optional JSON files object includes root, mode, gitignore, exclusions (pattern count), added, modified, deleted, delta_bytes, scan_errors and changes. Each change includes a relative path, kind, before_bytes, after_bytes and delta_bytes. A missing side is null. Non-UTF-8 paths also carry path_bytes_hex from the platform OS string encoding. Hash modes add before_hash and/or after_hash for existing sides. In diff mode, diff contains unified hunks or diff_omitted explains a skipped patch. Binary or non-UTF-8 files, files over 64 KiB, snapshots over the 8 MiB retained-text budget and patches over the remaining 1 MiB total patch budget can omit text. Hashes remain available for successfully read files.
+
+Snapshots observe state at two times. They cannot establish authorship, see transient changes or distinguish renames from deletion plus addition. Concurrent edits and redirection can affect results. Avoid sensitive roots. A deleted file's old contents can appear in a patch.
+
+## Resource measurements
+
+`resources.average_cpu_percent` is 100 times final user plus system CPU time divided by wall time. One fully busy core is 100%. The average follows final OS accounting, which can include waited descendants on Unix. Periodic probes target the direct command. A compiler launched by a build tool can therefore be absent from the charts.
+
+Each entry in `resources.samples` contains elapsed_ns since launch, cpu_percent over the observed interval, rss_bytes and cumulative read_bytes and write_bytes. CPU and transfer rates start from zero counters at launch. The sampler targets 100 ms for the first 10 s, 250 ms until 60 s, 1 s until 10 minutes and 5 s thereafter. Actual timestamps include scheduling jitter. Older samples are thinned when the 512-point buffer fills. No per-run files are created.
+
+`resources.io_source` identifies how to interpret read_bytes and write_bytes. These fields in resources contain the last available counters. io_elapsed_ns gives their observation time relative to launch. A tilde before Read or Write indicates that the final probe was unavailable.
+
+| Source | Meaning |
+| --- | --- |
+| macos_diskio | Darwin process disk bytes from proc_pid_rusage |
+| linux_proc_io | Storage read_bytes and write_bytes in /proc/PID/io, potentially including waited children |
+| windows_process_io | ReadTransferCount and WriteTransferCount, including file, device and other process I/O |
+
+Caching, delayed writes, permissions and platform accounting affect these values. They cannot identify changed files or the physical traffic on a specific drive.
+
+Charts run left to right by retained sample order. Columns show the maximum available value in each bucket. The CPU scale spans at least 100%. RSS and transfer rates use independent observed peaks. A question mark marks an empty bucket. Charts need at least two valid points and 12 columns. Idle transfer series are hidden. Redirected output and --ascii use ASCII charts.
+
+With `--low-overhead`, the wrapper waits without starting a sampler or probing I/O. The average CPU percentage and original exit accounting remain available. The samples array is empty and I/O fields are null. A very short command in default mode can also have an empty array.

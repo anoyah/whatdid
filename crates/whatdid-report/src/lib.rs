@@ -1,0 +1,298 @@
+use whatdid_core::{Report, Sample};
+mod files;
+
+pub fn json(r: &Report) -> serde_json::Result<String> {
+    serde_json::to_string(r)
+}
+
+fn duration(ns: u128) -> String {
+    if ns < 1_000_000 {
+        format!("{:.1} us", ns as f64 / 1000.)
+    } else if ns < 1_000_000_000 {
+        format!("{:.2} ms", ns as f64 / 1e6)
+    } else {
+        format!("{:.3} s", ns as f64 / 1e9)
+    }
+}
+
+// Status and metric values are ASCII. Keep even very long numbers visible.
+fn wrap(text: &str, width: usize) -> String {
+    let mut rest = text;
+    let mut lines = Vec::new();
+    while rest.len() > width {
+        let split = rest[..=width].rfind(' ').unwrap_or(width);
+        lines.push(&rest[..split]);
+        rest = rest[split..].trim_start();
+    }
+    lines.push(rest);
+    lines.join("\n")
+}
+
+pub fn summary(r: &Report, width: usize, ascii: bool, color: bool) -> String {
+    let width = width.max(1);
+    let ok = r.exit_code == 0;
+    let mark = match (ascii, ok) {
+        (true, true) => "OK",
+        (true, false) => "FAIL",
+        (false, true) => "✓",
+        (false, false) => "✗",
+    };
+    let status = r.signal.map_or_else(
+        || format!("exit {}", r.exit_code),
+        |s| format!("signal {s}"),
+    );
+    let heading = format!("{mark} whatdid  {status}");
+    let heading = if heading.chars().count() > width {
+        wrap(&status, width)
+    } else {
+        heading
+    };
+    let heading = if color {
+        format!("\x1b[1;{}m{heading}\x1b[0m", if ok { 32 } else { 31 })
+    } else {
+        heading
+    };
+    let cpu = |v: Option<u64>| v.map_or_else(|| "N/A".into(), |v| duration(v.into()));
+    let memory = r.usage.peak_memory_bytes.map_or_else(
+        || "N/A".into(),
+        |v| format!("{:.2} MiB", v as f64 / 1048576.),
+    );
+    let fields = [
+        ("Wall", duration(r.elapsed_ns)),
+        ("User", cpu(r.usage.user_cpu_ns)),
+        ("System", cpu(r.usage.system_cpu_ns)),
+        ("Peak RSS", memory),
+    ];
+    let mut output = format!("{heading}\n{}", metrics(&fields, width, ascii));
+    let resources = &r.resources;
+    let mut extra = vec![(
+        "Avg CPU",
+        resources
+            .average_cpu_percent
+            .map_or_else(|| "N/A".into(), |v| format!("{v:.1}%")),
+    )];
+    if resources.io_source.is_some() {
+        let partial = resources.io_elapsed_ns.is_some_and(|at| at < r.elapsed_ns);
+        extra.push((
+            if partial { "~Read" } else { "Read" },
+            bytes(resources.read_bytes),
+        ));
+        extra.push((
+            if partial { "~Write" } else { "Write" },
+            bytes(resources.write_bytes),
+        ));
+    }
+    output.push('\n');
+    output.push_str(&metrics(&extra, width, ascii));
+    let samples = &resources.samples;
+    if samples.len() >= 2 && width >= 12 {
+        let mut plot = |label: &str, values: Vec<Option<f64>>, floor: f64| {
+            if values.iter().flatten().count() < 2 {
+                return;
+            }
+            let line = sparkline(&values, (width - 9).min(56), ascii, floor);
+            output.push_str(&format!("\n{label:<9}{line}"));
+        };
+        plot(
+            "CPU",
+            samples.iter().map(|p| p.cpu_percent).collect(),
+            100.0,
+        );
+        plot(
+            "RSS",
+            samples
+                .iter()
+                .map(|p| p.rss_bytes.map(|v| v as f64))
+                .collect(),
+            0.0,
+        );
+        for (label, read) in [("Read/s", true), ("Write/s", false)] {
+            let values = rates(samples, read);
+            if values.iter().flatten().any(|v| *v > 0.0) {
+                plot(label, values, 0.0);
+            }
+        }
+    }
+    if let Some(impact) = &r.files {
+        output.push('\n');
+        output.push_str(&files::render(impact, width, ascii, color));
+    }
+    output
+}
+
+fn bytes(value: Option<u64>) -> String {
+    let Some(n) = value else { return "N/A".into() };
+    if n < 1024 {
+        return format!("{n} B");
+    }
+    let mut amount = n as f64;
+    for unit in ["KiB", "MiB", "GiB", "TiB", "PiB", "EiB"] {
+        amount /= 1024.;
+        if amount < 1024. {
+            return format!("{amount:.2} {unit}");
+        }
+    }
+    unreachable!("u64 fits in EiB")
+}
+
+fn rates(points: &[Sample], read: bool) -> Vec<Option<f64>> {
+    let mut last = Some(0);
+    let mut time = 0;
+    points
+        .iter()
+        .map(|p| {
+            let current = if read { p.read_bytes } else { p.write_bytes };
+            let dt = p.elapsed_ns.saturating_sub(time);
+            let rate = current
+                .zip(last)
+                .and_then(|(v, l)| v.checked_sub(l))
+                .filter(|_| dt > 0)
+                .map(|delta| delta as f64 * 1e9 / dt as f64);
+            time = p.elapsed_ns;
+            last = current;
+            rate
+        })
+        .collect()
+}
+
+fn sparkline(values: &[Option<f64>], columns: usize, ascii: bool, floor: f64) -> String {
+    let levels = if ascii {
+        ['.', ':', '-', '=', '+', '*', '#', '@']
+    } else {
+        ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
+    };
+    let peak = values.iter().flatten().copied().fold(floor, f64::max);
+    let n = columns.min(values.len());
+    (0..n)
+        .map(|i| {
+            let bucket = &values[i * values.len() / n..(i + 1) * values.len() / n];
+            match bucket.iter().flatten().copied().reduce(f64::max) {
+                None => '?',
+                Some(_) if peak == 0.0 => levels[0],
+                Some(v) => levels[(v / peak * 7.).round() as usize],
+            }
+        })
+        .collect()
+}
+
+fn metrics(fields: &[(&str, String)], width: usize, ascii: bool) -> String {
+    let sep = if ascii { "  |  " } else { "  ·  " };
+    let row = fields
+        .iter()
+        .map(|(k, v)| format!("{k} {v}"))
+        .collect::<Vec<_>>()
+        .join(sep);
+    if row.chars().count() <= width {
+        row
+    } else {
+        fields
+            .iter()
+            .map(|(k, v)| {
+                if 10 + v.len() <= width {
+                    format!("{k:<9} {v}")
+                } else if k.len() + v.len() < width {
+                    format!("{k} {v}")
+                } else {
+                    format!("{}\n{}", wrap(k, width), wrap(v, width))
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn sample() -> Report {
+        Report {
+            files: None,
+            exit_code: 0,
+            signal: None,
+            elapsed_ns: 12_500_000,
+            resources: Default::default(),
+            usage: whatdid_core::Usage {
+                user_cpu_ns: Some(2000),
+                system_cpu_ns: None,
+                peak_memory_bytes: Some(1572864),
+            },
+        }
+    }
+    #[test]
+    fn wide_snapshot() {
+        assert_eq!(
+            summary(&sample(), 100, false, true),
+            "\x1b[1;32m✓ whatdid  exit 0\x1b[0m\nWall 12.50 ms  ·  User 2.0 us  ·  System N/A  ·  Peak RSS 1.50 MiB\nAvg CPU N/A"
+        );
+    }
+    #[test]
+    fn narrow_snapshot() {
+        let mut r = sample();
+        r.exit_code = 130;
+        r.signal = Some(2);
+        assert_eq!(
+            summary(&r, 32, true, false),
+            "FAIL whatdid  signal 2\nWall      12.50 ms\nUser      2.0 us\nSystem    N/A\nPeak RSS  1.50 MiB\nAvg CPU N/A"
+        );
+    }
+    #[test]
+    fn fits_tiny_terminals() {
+        let mut r = sample();
+        r.exit_code = i32::MIN;
+        r.elapsed_ns = u64::MAX.into();
+        r.usage.peak_memory_bytes = Some(u64::MAX);
+        for width in 1..=120 {
+            for ascii in [false, true] {
+                let text = summary(&r, width, ascii, false);
+                assert!(
+                    text.lines()
+                        .all(|line| !line.is_empty() && line.chars().count() <= width),
+                    "{width}: {text}"
+                );
+            }
+        }
+    }
+    #[test]
+    fn compact_snapshot() {
+        assert_eq!(
+            summary(&sample(), 16, true, false),
+            "exit 0\nWall 12.50 ms\nUser      2.0 us\nSystem    N/A\nPeak RSS\n1.50 MiB\nAvg CPU N/A"
+        );
+    }
+    #[test]
+    fn missing_is_null() {
+        assert!(json(&sample()).unwrap().contains("\"system_cpu_ns\":null"));
+    }
+
+    #[test]
+    fn trends_snapshot() {
+        let mut r = sample();
+        r.resources.io_source = Some("test");
+        r.resources.write_bytes = Some(2048);
+        r.resources.average_cpu_percent = Some(50.0);
+        for i in 0..3u64 {
+            r.resources.samples.push(Sample {
+                elapsed_ns: u128::from(i + 1) * 1_000_000_000,
+                cpu_percent: Some(i as f64 * 50.0),
+                rss_bytes: Some(1024 * (i + 1)),
+                read_bytes: None,
+                write_bytes: Some(i * 1024),
+            });
+        }
+        let text = summary(&r, 100, false, false);
+        assert!(text.ends_with("Avg CPU 50.0%  ·  Read N/A  ·  Write 2.00 KiB\nCPU      ▁▅█\nRSS      ▃▆█\nWrite/s  ▁██"),"{text}");
+        for width in 1..=100 {
+            let ascii = summary(&r, width, true, false);
+            assert!(ascii.is_ascii());
+            assert!(ascii.lines().all(|l| l.len() <= width));
+        }
+    }
+
+    #[test]
+    fn gaps_and_bucket_peaks() {
+        let values = [None, Some(1.), Some(100.), Some(0.)];
+        assert_eq!(sparkline(&values, 4, true, 100.), "?.@.");
+        assert_eq!(sparkline(&values, 2, false, 100.), "▁█");
+        assert_eq!(sparkline(&[Some(0.5), Some(0.)], 2, false, 100.), "▁▁");
+    }
+}

@@ -1,0 +1,11 @@
+[package]
+name = "whatdid-runner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror = "2"
+whatdid-core.workspace = true
+whatdid-monitor = { path = "../whatdid-monitor" }
+whatdid-platform = { path = "../whatdid-platform" }

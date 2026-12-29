@@ -1,0 +1,10 @@
+[package]
+name = "whatdid-report"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+whatdid-core.workspace = true
+serde_json.workspace = true
+unicode-width = "0.2"

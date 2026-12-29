@@ -1,0 +1,51 @@
+# Status
+
+## 0.3.0 — implemented locally, unreleased
+
+Filesystem Impact is opt-in. The new whatdid-fs crate compares scoped regular-file snapshots, honors nested ignore rules and explicit exclusions, streams optional BLAKE3 hashes and builds bounded text patches. Human reports fold large directories. JSON includes each observed change only when file observation is enabled.
+
+### Current validation
+
+- Apple Silicon macOS passed make check, a locked release build and 41 tests in both debug and release. Coverage includes snapshot units, real CLI child commands, terminal snapshots, Unicode widths, filtering, same-size writes, symlinks, invalid roots and partial scans.
+- A real temporary-directory run reported seven additions, one modification, one deletion and a net gain of one byte. It preserved stdout and exit 9. Ctrl+C with --files returned 130. An unchanged repository produced an empty change list.
+- Strict Clippy passed on the host and five cross-target configurations. Native Linux and Windows runs and hosted CI are pending. The local filesystem rejects invalid UTF-8 names. Unix path encoding was tested in memory, with an additional on-disk test for Linux.
+- Scans are non-atomic and cannot establish which process wrote a file. Metadata mode may miss same-size edits. Unreadable or changing paths can produce partial reports. See [scope and limits](CLI.md#filesystem-impact) and [local scan costs](BENCHMARKS.md).
+
+## 0.2.0 baseline
+
+The working name remains whatdid until a pre-release review. The product direction is “DevTools for your terminal. Understand what happens when you run a command.”
+
+Resource Analysis now includes average CPU percentage, direct-process CPU and RSS samples, OS I/O counters, adaptive intervals and a 512-point history. Visual Reports include terminal trends and a JSON resources object. Use --low-overhead for final OS accounting without periodic probes.
+
+### Resource validation
+
+- Apple Silicon macOS passed rustfmt, strict workspace Clippy, a locked release build and all 27 tests in debug and release. These include 15 CLI tests, 7 report tests, 3 monitor tests and 2 Unix accounting tests.
+- Verified real CPU, allocation and temporary-file workloads, a 12-second adaptive sampling run, ASCII and Unicode rendering, JSON isolation, low-overhead mode and terminal Ctrl+C (exit 130). See [measurements](BENCHMARKS.md).
+- Strict cross-target Clippy passed on Intel macOS, x86_64 and ARM64 Linux and x86_64 GNU and ARM64 MSVC Windows. Native runs on those targets and hosted CI remain pending.
+
+### 0.1.0 baseline
+
+The single binary runs foreground commands, preserves OS arguments, streams and exit codes, handles interrupts and reports wall time, CPU times and peak resident memory. Human summaries adapt to terminal width and support ASCII and NO_COLOR. JSON reserves stdout.
+
+### Earlier validation
+
+- Apple Silicon macOS with Rust 1.100.1 passed formatting, strict workspace Clippy and a release build. Debug and release each passed 20 tests (5 report tests including 3 snapshots, 2 Unix accounting tests and 13 CLI tests).
+- Reviewed every production crate. The CLI uses native OS accounting and contains no sample metrics, placeholder implementations or command logging. Test fixtures are confined to test code.
+- One early-EOF test timed out before synchronization was added. Its cause was not isolated. After waiting for the child's close notification before the same three-second EOF assertion, the 13-test CLI suite passed 20 consecutive runs. A Windows pipe smoke test is configured in CI and awaits native execution.
+- Manual checks covered literal shell characters, stdout pipelines, JSON with exit 7, SIGPIPE (141), terminal Ctrl+C (130) and NO_COLOR in pseudo-terminals at 16, 24, 40, 80 and 120 columns. Unit tests cover widths 1 through 120.
+- Strict cross-target Clippy passed for Linux x86_64 and ARM64, Windows x86_64 GNU and ARM64 MSVC, and Intel macOS. These checks do not link or run target executables. Hosted CI has not run.
+- See [local measurements](BENCHMARKS.md). Additional memory and sustained overhead remain unverified.
+
+## Known limits and remaining work
+
+Resource scope differs by OS. There is no process-tree aggregation or descendant cleanup. JSON redirects child stdout to stderr, which may change buffering or terminal detection. Keep the streams separate when parsing. Unix queues the first directed signal during launch after handler installation. Multiple signals during launch can coalesce. Windows preserves shared standard handles to protect stderr and JSON output. Native Windows pipe and console behavior and Linux signal delivery still need runtime validation.
+
+Samples cover the launched process. CPU accounting at exit may include waited descendants. Short commands may have no samples. I/O may be unavailable or partial. Windows reports process transfer counts including non-disk I/O. Long runs use thinning and can miss brief spikes. See [CLI semantics](CLI.md#resource-measurements).
+
+Execution Timeline, standalone HTML, live TUI, history, AI session analysis, benchmarks and distribution remain on the [roadmap](../ROADMAP.md).
+
+## Next
+
+Run native Linux and Windows smoke tests, including Windows early pipe closure and console interrupts. Measure wrapper-only RSS and sustained overhead before making performance claims.
+
+The next milestone is v0.4.0 Execution Timeline. Define process identity, child discovery, lifecycle spans, aggregation and the limitations of short-lived process detection.

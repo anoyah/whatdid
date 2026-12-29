@@ -1,0 +1,42 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - name: Check early pipe closure on Windows
+        if: runner.os == 'Windows'
+        shell: python {0}
+        run: |
+          import subprocess
+          import sys
+          import threading
+
+          command = ["target/debug/whatdid.exe", sys.executable, "-c",
+                     "import os; os.close(1); os.read(0, 1)"]
+          with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+              eof = threading.Event()
+              def read_output():
+                  if child.stdout.read(1) == b"":
+                      eof.set()
+              reader = threading.Thread(target=read_output)
+              reader.start()
+              observed = eof.wait(10)
+              child.stdin.close()
+              code = child.wait(timeout=10)
+              reader.join(timeout=10)
+              if not observed or code != 0:
+                  raise RuntimeError(f"early EOF={observed}, exit={code}")

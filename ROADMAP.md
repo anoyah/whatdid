@@ -1,0 +1,28 @@
+# Roadmap
+
+**DevTools for your terminal.** Understand what happens when you run a command.
+
+Resource Analysis explains cost. Filesystem Impact shows changes. Execution Timeline shows when processes ran. Visual Reports present evidence in the terminal, a standalone HTML file and a live TUI.
+
+- [x] v0.1.0 — Execution, argv and streams, status, signals, elapsed and CPU time, peak memory, terminal and JSON reports
+- [x] v0.2.0 — CPU utilization, memory samples, OS I/O counters, Unicode and ASCII trends, adaptive sampling and low-overhead mode
+- [x] v0.3.0 — Filesystem Impact. Before/after snapshots, additions, changes, deletions, space deltas, file diffs, hashes, gitignore, exclusions, directory folding, scope and attribution limits
+- [ ] v0.4.0 — Execution Timeline. Child discovery, process tree, lifecycle, overlapping spans, aggregate resources and slowest processes
+- [ ] v0.5.0 — Standalone offline HTML reports with resource charts, file changes and a process timeline
+- [ ] v0.6.0 — Live CPU, memory and I/O charts, dynamic tree, file events and independent observer sessions
+- [ ] v0.7.0 — SQLite history, queries, performance comparisons, trends, retention and privacy
+- [ ] v0.8.0 — AI session file summaries, line changes, language breakdown, Git analysis, read-only MCP and Codex/Claude Code examples
+- [ ] v0.9.0 — Benchmark and distribution. Repeated runs, warmup, mean, median, standard deviation, P95/P99, regression checks, Markdown, JSON Schema, completions, Homebrew, crates.io, Scoop, GitHub Releases and platform binaries
+- [ ] v1.0.0 — Stable CLI and JSON, performance and platform validation, complete documentation, website and demos
+
+Keep whatdid as the working name. Review naming and command and package conflicts before public release, including any proposed wd alias. Track adoption toward 10,000 GitHub stars separately from engineering milestones.
+
+## Release checks
+
+- [x] Audit execution, signal handling, stream isolation and unsupported executable formats.
+- [x] Validate Apple Silicon resource units, terminal layouts and paired launch overhead.
+- [x] Run debug and release tests locally and cross-check the other five targets with Clippy.
+- [x] Verify adaptive intervals, bounded sample retention, resource JSON, terminal graphs and the low-overhead path on Apple Silicon.
+- [x] Validate file snapshots, scoped ignore rules, same-size rewrites, text patches, partial results and terminal folding on Apple Silicon.
+- [ ] Run native Linux and Windows tests, including terminal interrupts and early pipe closure.
+- [ ] Verify wrapper memory use and sustained overhead.

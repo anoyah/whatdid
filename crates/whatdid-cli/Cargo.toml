@@ -1,0 +1,21 @@
+[package]
+name = "whatdid-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "whatdid"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+whatdid-runner = { path = "../whatdid-runner" }
+whatdid-report = { path = "../whatdid-report" }
+whatdid-platform = { path = "../whatdid-platform" }
+whatdid-fs = { path = "../whatdid-fs" }
+
+[dev-dependencies]
+tempfile = "3"
+serde_json.workspace = true
