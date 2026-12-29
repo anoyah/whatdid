@@ -1,5 +1,9 @@
 # Status
 
+## 1.3.0 — implemented locally, unreleased
+
+Added an interactive history browser (`whatdid --history --tui`) with `Runs`, `Detail`, `Compare` and `Trends` tabs, baseline pinning (`Space`/`p`), scrolling and clean non-TTY fallback. Default (124 tests) and lean `--no-default-features` (46 CLI tests) builds pass strict Clippy and test suites on Apple Silicon macOS.
+
 ## 1.2.0 — implemented locally, unreleased
 
 SQLite history is now an optional Cargo feature (`default = ["history"]`) in `whatdid-cli`. The stripped lean release build (`--no-default-features`) dropped from `4,705,232` to `2,823,680` bytes (-40.0%) on Apple Silicon macOS. Both default (122 tests) and lean (46 CLI tests) builds pass strict Clippy and test suites.

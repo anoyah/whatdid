@@ -67,6 +67,7 @@ whatdid --record --private -- my-tool
 
 # Query and inspect
 whatdid --history
+whatdid --history --tui
 whatdid --history --program cargo --tag release --status ok --since 7d --limit 10
 whatdid --history-show 42
 whatdid --history --json

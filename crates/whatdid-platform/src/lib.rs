@@ -113,6 +113,7 @@ fn decode_key(bytes: &[u8]) -> Option<crate::Key> {
         [b'1'] => Some(crate::Key::Tab(0)),
         [b'2'] => Some(crate::Key::Tab(1)),
         [b'3'] => Some(crate::Key::Tab(2)),
+        [b'4'] => Some(crate::Key::Tab(3)),
         [b'k'] | [b'K'] | [0x1b, b'[', b'A'] => Some(crate::Key::Up),
         [b'j'] | [b'J'] | [0x1b, b'[', b'B'] => Some(crate::Key::Down),
         _ => None,

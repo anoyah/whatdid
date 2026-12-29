@@ -1,6 +1,8 @@
 mod bench;
 mod completions;
 mod history;
+#[cfg(feature = "history")]
+mod history_tui;
 mod live;
 mod mcp;
 
@@ -95,6 +97,9 @@ struct Args {
     /// List recent runs recorded in SQLite history
     #[arg(long, conflicts_with_all = ["command", "watch", "live", "record"])]
     history: bool,
+    /// Open the interactive history browser TUI (with --history)
+    #[arg(long, requires = "history", conflicts_with_all = ["json", "markdown"])]
+    tui: bool,
     /// Show detailed metrics for a recorded run ID
     #[arg(long, value_name = "ID", conflicts_with_all = ["command", "watch", "live", "record"])]
     history_show: Option<i64>,
@@ -220,6 +225,7 @@ fn execute(args: Args) -> anyhow::Result<i32> {
     let history_opts = history::HistoryCliOptions {
         db: args.history_db.as_deref(),
         list: args.history,
+        tui: args.tui,
         show: args.history_show,
         compare: args.compare.as_deref(),
         trends: args.trends,

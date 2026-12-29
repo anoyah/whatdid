@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — Unreleased
+
+- Add an interactive alternate-screen history browser (`whatdid --history --tui`) with 4 views: `1 Runs`, `2 Detail`, `3 Compare`, and `4 Trends`.
+- Supports `1-4`/`Tab` view switching, `j`/`k`/arrow row selection, `Space`/`p` to pin a comparison baseline (`*`), and `q`/`Ctrl+C` to exit cleanly. Falls back to the standard history table when stderr is not a TTY.
+- Add pure, zero-I/O renderer in `whatdid-report::history_tui` and `Key::Tab(3)` mapping for `4` in `whatdid-platform`.
+
 ## 1.2.0 — Unreleased
 
 - Make SQLite history an optional Cargo feature (`default = ["history"]`) in `crates/whatdid-cli`.

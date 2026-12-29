@@ -19,6 +19,7 @@ use whatdid_history::{
 pub struct HistoryCliOptions<'a> {
     pub db: Option<&'a Path>,
     pub list: bool,
+    pub tui: bool,
     pub show: Option<i64>,
     pub compare: Option<&'a str>,
     pub trends: bool,
@@ -305,13 +306,25 @@ pub fn run_action(opts: HistoryCliOptions<'_>, width: usize, ascii: bool, color:
         };
     }
 
-    let query = match build_query(20) {
+    let query = match build_query(if opts.tui { 200 } else { 20 }) {
         Ok(q) => q,
         Err(e) => {
             let _ = writeln!(io::stderr(), "whatdid: {e}");
             return 2;
         }
     };
+    if opts.tui {
+        return match store.query(&query) {
+            Ok(rows) => {
+                let trends = store.trends(&query).ok();
+                crate::history_tui::run(&rows, trends.as_ref(), opts.ascii || ascii, color)
+            }
+            Err(e) => {
+                let _ = writeln!(io::stderr(), "whatdid: cannot query history: {e}");
+                125
+            }
+        };
+    }
     match store.query(&query) {
         Ok(rows) => emit(
             whatdid_report::history::json_list(&rows).map_err(|e| e.to_string()),

@@ -253,6 +253,45 @@ fn record_query_compare_trends_stats_and_privacy() {
 }
 
 #[test]
+fn history_tui_falls_back_cleanly_without_tty() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("tui.db");
+    assert_eq!(
+        bin()
+            .args([
+                "--record",
+                "--tag",
+                "tui",
+                "--history-db",
+                db.to_str().unwrap(),
+                "--",
+                "sh",
+                "-c",
+                "exit 0",
+            ])
+            .output()
+            .unwrap()
+            .status
+            .code(),
+        Some(0)
+    );
+    let out = bin()
+        .args([
+            "--history",
+            "--tui",
+            "--ascii",
+            "--history-db",
+            db.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let txt = String::from_utf8_lossy(&out.stdout);
+    assert!(txt.contains("History | 1 run"));
+    assert!(!txt.contains("\x1b["));
+}
+
+#[test]
 fn invalid_history_queries_return_exit_2() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("history.db");
