@@ -8,7 +8,10 @@ use std::{
 use whatdid_core::Usage;
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, FILETIME, HANDLE, WAIT_OBJECT_0},
+        Foundation::{
+            CloseHandle, FILETIME, HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAGS, SetHandleInformation,
+            WAIT_OBJECT_0,
+        },
         Storage::FileSystem::{FILE_TYPE_PIPE, GetFileType},
         System::{
             Console::*,
@@ -34,6 +37,13 @@ pub fn install_handlers() -> io::Result<()> {
     unsafe { SetConsoleCtrlHandler(Some(handle), true) }.map_err(io::Error::other)
 }
 pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::Result<Child> {
+    // Clear HANDLE_FLAG_INHERIT on our original std handles before spawn so
+    // the child only receives the exact three stdio handles created by Command
+    // (avoiding leaked duplicate pipe handles when bInheritHandles=TRUE).
+    clear_inherit(STD_INPUT_HANDLE);
+    clear_inherit(STD_OUTPUT_HANDLE);
+    clear_inherit(STD_ERROR_HANDLE);
+
     let mut command = Command::new(program);
     command.args(args);
     if redirect_stdout {
@@ -46,6 +56,18 @@ pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::R
         release_pipe(STD_OUTPUT_HANDLE, &[STD_INPUT_HANDLE, STD_ERROR_HANDLE]);
     }
     Ok(child)
+}
+
+fn clear_inherit(slot: STD_HANDLE) {
+    // SAFETY: clearing the inherit flag on our own valid standard handle does
+    // not close it or affect I/O in this process.
+    unsafe {
+        if let Ok(handle) = GetStdHandle(slot)
+            && !handle.is_invalid()
+        {
+            let _ = SetHandleInformation(handle, HANDLE_FLAG_INHERIT.0, HANDLE_FLAGS(0));
+        }
+    }
 }
 
 fn release_pipe(slot: STD_HANDLE, others: &[STD_HANDLE]) {

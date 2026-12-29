@@ -40,15 +40,8 @@ jobs:
                   print(f"{label}: early EOF={observed}, exit={code}")
                   return observed, code
 
-          py_args = [
-              sys.executable, "-c",
-              "import ctypes, msvcrt, os, sys; "
-              "k = ctypes.windll.kernel32; "
-              "pipes = [hex(h) for h in range(4, 0x400, 4) if k.GetFileType(h) == 3]; "
-              "sys.stderr.write(f'child fd1={hex(msvcrt.get_osfhandle(1))} pipes={pipes}\\n'); "
-              "sys.stderr.flush(); os.close(1); os.read(0, 1)"
-          ]
+          py_args = [sys.executable, "-c", "import os; os.close(1); os.read(0, 1)"]
           direct_ok, _ = check("direct", py_args)
           observed, code = check("whatdid", ["target/debug/whatdid.exe", *py_args])
-          if direct_ok and (not observed or code != 0):
-              raise RuntimeError(f"whatdid leaked stdout pipe: early EOF={observed}, exit={code}")
+          if not direct_ok or not observed or code != 0:
+              raise RuntimeError(f"early EOF check failed: direct={direct_ok}, whatdid={observed}, exit={code}")
