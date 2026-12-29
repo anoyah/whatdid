@@ -4,7 +4,10 @@ use whatdid_core::Counters;
 pub const IO_SOURCE: &str = "linux_proc_io";
 
 pub fn sample(child: &Child) -> Counters {
-    let base = format!("/proc/{}", child.0.as_raw());
+    counters(&format!("/proc/{}", child.0.as_raw()))
+}
+
+fn counters(base: &str) -> Counters {
     let mut counters = Counters::default();
     // SAFETY: sysconf takes scalar constants and no pointers.
     let (ticks, page) = unsafe {
@@ -46,4 +49,90 @@ pub fn sample(child: &Child) -> Counters {
         }
     }
     counters
+}
+
+fn identity(bytes: &[u8]) -> Option<(u32, u64, String)> {
+    let start = bytes.iter().position(|&b| b == b'(')? + 1;
+    let end = bytes.iter().rposition(|&b| b == b')')?;
+    let name = String::from_utf8_lossy(bytes.get(start..end)?).into_owned();
+    let mut fields = std::str::from_utf8(&bytes[end + 1..])
+        .ok()?
+        .split_ascii_whitespace();
+    let parent = fields.nth(1)?.parse().ok()?;
+    let birth = fields.nth(17)?.parse().ok()?;
+    Some((parent, birth, name))
+}
+
+fn read(pid: u32) -> Option<whatdid_core::ProcessReading> {
+    let base = format!("/proc/{pid}");
+    let stat = format!("{base}/stat");
+    let (parent, birth, name) = identity(&std::fs::read(&stat).ok()?)?;
+    let counters = counters(&base);
+    let check = identity(&std::fs::read(stat).ok()?)?;
+    if (parent, birth) != (check.0, check.1) {
+        return None;
+    }
+    Some(whatdid_core::ProcessReading {
+        pid,
+        parent,
+        birth,
+        name,
+        counters,
+    })
+}
+
+fn children(pid: u32) -> Option<Vec<u32>> {
+    // A child can be forked by any thread, not only the thread-group leader.
+    let mut ids = Vec::new();
+    for task in std::fs::read_dir(format!("/proc/{pid}/task")).ok()? {
+        let names = std::fs::read_to_string(task.ok()?.path().join("children")).ok()?;
+        for id in names.split_ascii_whitespace() {
+            ids.push(id.parse().ok()?);
+        }
+    }
+    Some(ids)
+}
+
+// Some kernels omit CONFIG_PROC_CHILDREN. Index visible parent relationships
+// once per scan and only open resource counters for reachable descendants.
+fn parents() -> Option<std::collections::HashMap<u32, Vec<u32>>> {
+    let mut map = std::collections::HashMap::<u32, Vec<u32>>::new();
+    for entry in std::fs::read_dir("/proc").ok()?.flatten() {
+        let Ok(pid) = entry.file_name().to_string_lossy().parse::<u32>() else {
+            continue;
+        };
+        let Ok(stat) = std::fs::read(entry.path().join("stat")) else {
+            continue;
+        };
+        if let Some((parent, _, _)) = identity(&stat) {
+            map.entry(parent).or_default().push(pid);
+        }
+    }
+    Some(map)
+}
+
+pub fn processes(child: &Child) -> whatdid_core::ProcessScan {
+    let mut fallback = std::cell::OnceCell::new();
+    crate::descendants(super::child_id(child), read, |pid| {
+        if fallback.get().is_none()
+            && let Some(ids) = children(pid)
+        {
+            return Some(ids);
+        }
+        fallback.get_or_init(parents);
+        Some(
+            fallback
+                .get_mut()?
+                .as_mut()?
+                .remove(&pid)
+                .unwrap_or_default(),
+        )
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn stat_name_and_start_ticks() {
+    let bytes = b"44 (worker (x) name) S 7 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 912 256 2048";
+    assert_eq!(identity(bytes), Some((7, 912, "worker (x) name".into())));
 }

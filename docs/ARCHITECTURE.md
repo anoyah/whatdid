@@ -1,6 +1,12 @@
 # Architecture
 
-Resource Analysis, Filesystem Impact and the planned Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History and comparisons follow in v0.7.
+Resource Analysis, Filesystem Impact and Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History and comparisons follow in v0.7.
+
+## Process discovery
+
+The runner schedules optional process scans and direct resource samples on the same scoped worker with independent deadlines. The main thread retains the launched process until the worker stops. whatdid-platform traverses descendants breadth-first, deduplicates PIDs and rejects parent edges with inconsistent birth order. macOS uses libproc, Linux uses each thread's children list with a /proc stat parent index fallback, and Windows uses Tool Help snapshots and query handles. No command-line or environment collection is needed.
+
+whatdid-process maps PID and native birth token pairs to local span IDs. Partial observations cannot prove disappearance. The tracker retains at most 4,096 identities, records overlapping spans and computes aggregate counters and a top-three ranking. OS snapshots are not atomic and birth tokens have platform-specific resolution. The report crate renders terminal-safe names with shared time coordinates.
 
 ## Filesystem observation
 

@@ -10,7 +10,7 @@ Understand what happens when you run a command.
 
 - **资源分析**：查看 CPU、内存、I/O 和资源趋势。
 - **文件系统影响**：比较命令前后的快照，查看文件增删改、逻辑字节变化和可选文本差异。
-- **执行时间轴**：计划在 v0.4 展示进程树及子进程生命周期。
+- **执行时间轴**：查看采样进程树、并发时段、资源汇总和耗时最长的子进程。
 - **可视化报告**：从终端摘要开始，计划在 v0.5 提供独立 HTML 报告，在 v0.6 提供实时 TUI。
 
 项目暂用 whatdid，正式发布前再统一评估名称。
@@ -28,6 +28,18 @@ whatdid --json -- cargo test > report.json
 ```
 
 默认摘要写入 stderr，保留 stdout 管道和命令退出码。JSON 模式独占 stdout，子命令的两路输出都写入 stderr。报告不含命令参数和环境变量，子命令自身仍可能输出敏感信息。支持 NO_COLOR。缺失指标显示 N/A 或 null。
+
+## 查看进程树与执行时间轴
+
+```sh
+whatdid --processes -- cargo build
+whatdid --json --processes -- cargo test
+whatdid --all -- npm install
+```
+
+`--processes` 按时间顺序显示父子进程的重叠区间，`--all` 同时开启文件快照。两者均需采样，不能和 `--low-overhead` 同用。默认命令行为不变。
+
+每条横线共用同一时间刻度，`~` 表示估算时长。采样可能漏掉短命进程，进程离开观察范围也不代表已经退出。命令结束后停止观察。树级 RSS 是各采样时刻驻留内存之和的最大值，共享页可能重复计算。Linux 不累加可能包含后代用量的 I/O 计数。详见[时间轴示例](README.md#which-processes-ran-together)与[统计口径](docs/CLI.md#execution-timeline)。
 
 ## 查看文件变化
 

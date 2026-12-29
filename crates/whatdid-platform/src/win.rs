@@ -78,15 +78,16 @@ pub fn wait_for_exit(child: &Child) -> bool {
     unsafe { WaitForSingleObject(HANDLE(child.as_raw_handle()), INFINITE) == WAIT_OBJECT_0 }
 }
 
-fn accounting(child: &Child) -> (Usage, Option<u64>) {
-    let h = HANDLE(child.as_raw_handle());
+fn accounting(h: HANDLE) -> (Usage, Option<u64>, Option<u64>) {
     let mut times = [FILETIME::default(); 4];
     let [start, end, kernel, user] = &mut times;
     let mut mem = PROCESS_MEMORY_COUNTERS::default();
     let mut usage = Usage::default();
-    // SAFETY: child owns the live process handle, all outputs are distinct and sized correctly.
+    let mut birth = None;
+    // SAFETY: callers retain the live process handle, outputs are distinct and sized correctly.
     unsafe {
         if GetProcessTimes(h, start, end, kernel, user).is_ok() {
+            birth = Some((u64::from(start.dwHighDateTime) << 32) | u64::from(start.dwLowDateTime));
             usage.user_cpu_ns = nanos(*user);
             usage.system_cpu_ns = nanos(*kernel);
         }
@@ -99,31 +100,107 @@ fn accounting(child: &Child) -> (Usage, Option<u64>) {
     (
         usage,
         (mem.WorkingSetSize > 0).then_some(mem.WorkingSetSize as u64),
+        birth,
     )
 }
 
 pub const IO_SOURCE: &str = "windows_process_io";
 pub fn sample(child: &Child) -> whatdid_core::Counters {
-    let (usage, rss_bytes) = accounting(child);
+    counters(HANDLE(child.as_raw_handle())).0
+}
+fn counters(h: HANDLE) -> (whatdid_core::Counters, Option<u64>) {
+    let (usage, rss_bytes, birth) = accounting(h);
     let mut io = IO_COUNTERS::default();
-    // SAFETY: the child handle stays open and io is a writable IO_COUNTERS.
-    let ok = unsafe { GetProcessIoCounters(HANDLE(child.as_raw_handle()), &mut io) }.is_ok();
-    whatdid_core::Counters {
-        cpu_ns: usage
-            .user_cpu_ns
-            .zip(usage.system_cpu_ns)
-            .and_then(|(a, b)| a.checked_add(b)),
-        rss_bytes,
-        read_bytes: ok.then_some(io.ReadTransferCount),
-        write_bytes: ok.then_some(io.WriteTransferCount),
-    }
+    // SAFETY: callers retain the process handle and io is a writable IO_COUNTERS.
+    let ok = unsafe { GetProcessIoCounters(h, &mut io) }.is_ok();
+    (
+        whatdid_core::Counters {
+            cpu_ns: usage
+                .user_cpu_ns
+                .zip(usage.system_cpu_ns)
+                .and_then(|(a, b)| a.checked_add(b)),
+            rss_bytes,
+            read_bytes: ok.then_some(io.ReadTransferCount),
+            write_bytes: ok.then_some(io.WriteTransferCount),
+        },
+        birth,
+    )
 }
 pub fn wait(mut child: Child) -> io::Result<(i32, Option<i32>, Usage)> {
     let code = child
         .wait()?
         .code()
         .ok_or_else(|| io::Error::other("missing exit code"))?;
-    Ok((code, None, accounting(&child).0))
+    Ok((code, None, accounting(HANDLE(child.as_raw_handle())).0))
+}
+
+pub fn child_id(child: &Child) -> u32 {
+    child.id()
+}
+
+pub fn processes(child: &Child) -> whatdid_core::ProcessScan {
+    use std::collections::HashMap;
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::System::{
+        Diagnostics::ToolHelp::*,
+        Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    let mut entries = HashMap::new();
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    // SAFETY: successful snapshots transfer ownership once. The initialized
+    // structure carries its ABI size and remains live during enumeration.
+    unsafe {
+        let Ok(handle) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return whatdid_core::ProcessScan {
+                incomplete: true,
+                ..Default::default()
+            };
+        };
+        let _snapshot = OwnedHandle::from_raw_handle(handle.0);
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut next = Process32FirstW(handle, &mut entry);
+        while next.is_ok() {
+            let pid = entry.th32ProcessID;
+            children
+                .entry(entry.th32ParentProcessID)
+                .or_default()
+                .push(pid);
+            entries.insert(pid, entry);
+            next = Process32NextW(handle, &mut entry);
+        }
+    }
+    crate::descendants(
+        child.id(),
+        |pid| {
+            let entry = entries.get(&pid)?;
+            let len = entry
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(entry.szExeFile.len());
+            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+            // SAFETY: only a successful open returns an owned process handle.
+            let handle = unsafe {
+                OwnedHandle::from_raw_handle(
+                    OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+                        .ok()?
+                        .0,
+                )
+            };
+            let (counters, birth) = counters(HANDLE(handle.as_raw_handle()));
+            Some(whatdid_core::ProcessReading {
+                pid,
+                parent: entry.th32ParentProcessID,
+                birth: birth?,
+                name,
+                counters,
+            })
+        },
+        |pid| Some(children.remove(&pid).unwrap_or_default()),
+    )
 }
 pub fn width() -> Option<usize> {
     let mut info = CONSOLE_SCREEN_BUFFER_INFO::default();

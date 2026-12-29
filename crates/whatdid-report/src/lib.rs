@@ -1,5 +1,7 @@
 use whatdid_core::{Report, Sample};
 mod files;
+mod text;
+mod timeline;
 
 pub fn json(r: &Report) -> serde_json::Result<String> {
     serde_json::to_string(r)
@@ -113,6 +115,10 @@ pub fn summary(r: &Report, width: usize, ascii: bool, color: bool) -> String {
             }
         }
     }
+    if let Some(tree) = &r.processes {
+        output.push('\n');
+        output.push_str(&timeline::render(tree, r.elapsed_ns, width, ascii, color));
+    }
     if let Some(impact) = &r.files {
         output.push('\n');
         output.push_str(&files::render(impact, width, ascii, color));
@@ -207,6 +213,7 @@ mod tests {
     fn sample() -> Report {
         Report {
             files: None,
+            processes: None,
             exit_code: 0,
             signal: None,
             elapsed_ns: 12_500_000,

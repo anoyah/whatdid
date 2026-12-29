@@ -1,0 +1,8 @@
+[package]
+name = "whatdid-process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+whatdid-core.workspace = true

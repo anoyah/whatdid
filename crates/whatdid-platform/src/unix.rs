@@ -193,7 +193,11 @@ mod probe;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod probe;
-pub use probe::{IO_SOURCE, sample};
+pub use probe::{IO_SOURCE, processes, sample};
+
+pub fn child_id(child: &Child) -> u32 {
+    child.0.as_raw() as u32
+}
 
 pub fn width() -> Option<usize> {
     let mut size = MaybeUninit::<libc::winsize>::uninit();

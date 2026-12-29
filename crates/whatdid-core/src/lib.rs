@@ -44,6 +44,56 @@ pub struct Report {
     pub resources: Resources,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub files: Option<FileImpact>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub processes: Option<Timeline>,
+}
+
+/// A parent-first scan. The platform birth token is only meaningful on this host.
+#[derive(Default)]
+pub struct ProcessScan {
+    pub readings: Vec<ProcessReading>,
+    pub incomplete: bool,
+    pub truncated: bool,
+}
+
+pub const PROCESS_LIMIT: usize = 4096;
+
+pub struct ProcessReading {
+    pub pid: u32,
+    pub parent: u32,
+    pub birth: u64,
+    pub name: String,
+    pub counters: Counters,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProcessSpan {
+    pub id: usize,
+    pub parent_id: Option<usize>,
+    pub pid: u32,
+    pub name: String,
+    pub first_seen_ns: u128,
+    pub last_seen_ns: u128,
+    pub missing_by_ns: Option<u128>,
+    pub span_ns: u128,
+    pub cpu_ns: Option<u64>,
+    pub peak_rss_bytes: Option<u64>,
+    pub read_bytes: Option<u64>,
+    pub write_bytes: Option<u64>,
+}
+
+#[derive(Debug, Serialize, Default)]
+pub struct Timeline {
+    pub spans: Vec<ProcessSpan>,
+    pub scans: usize,
+    pub incomplete_scans: usize,
+    pub truncated: bool,
+    pub peak_concurrent: Option<usize>,
+    pub sampled_cpu_ns: Option<u64>,
+    pub peak_rss_sum_bytes: Option<u64>,
+    pub read_bytes: Option<u64>,
+    pub write_bytes: Option<u64>,
+    pub longest_child_ids: Vec<usize>,
 }
 
 #[derive(Debug, Serialize, Clone, Copy, PartialEq, Eq)]

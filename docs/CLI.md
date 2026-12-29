@@ -1,6 +1,6 @@
 # Command line
 
-`whatdid [--ascii] [--json] [--low-overhead] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
+`whatdid [--ascii] [--json] [--low-overhead | --processes | --all] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
 
 Options after PROGRAM belong to the child. Use -- before ambiguous program names. Shell syntax requires explicitly running a shell. stdin is inherited. Human mode inherits stdout and stderr and appends the summary to stderr. NO_COLOR disables styling. Redirected summaries use plain ASCII.
 
@@ -24,6 +24,36 @@ NO_COLOR=1 whatdid --ascii -- git status
 Wall time includes process launch and waiting. User and System are CPU durations. Peak RSS is displayed in MiB. Unix accounting can include waited descendants according to OS rules. Windows measures the launched process. Neither measures simultaneous process-tree memory.
 
 On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
+
+## Execution Timeline
+
+Use `--processes` for process discovery and `--all` for process discovery plus file observation. File mode defaults to metadata and can be upgraded by --hash or --diff. Either process option conflicts with --low-overhead and returns usage status 2 if combined. Default reports retain the original resource scope and omit the processes field.
+
+```sh
+whatdid --processes -- cargo build
+whatdid --all --exclude 'vendor/' -- npm install
+whatdid --json --processes -- cargo test
+```
+
+The tree shows up to 14 processes in depth-first order, followed by up to three longest observed child spans. The root is excluded from the ranking. At sufficient width every bar shares the root's wall-time axis. Bars mark presence, including waiting time. ASCII uses # for occupied cells. Very narrow terminals show names and durations without bars.
+
+The first scan is scheduled immediately. Subsequent target delays are 50 ms for the first 10 seconds, 100 ms until 60 seconds, 250 ms until 10 minutes and 500 ms thereafter. Discovery and scheduling add latency. Process observation stops at root exit. It neither waits for detached descendants nor terminates them. A reparented process may disappear from view. Processes that begin and end between observations can be missed.
+
+The JSON processes object contains the following fields.
+
+| Field | Interpretation |
+| --- | --- |
+| spans | Parent-first records. id is the local array index, parent_id links to the first observed parent. The root is id 0. pid is the OS PID and name is the last observed process name. |
+| scans, incomplete_scans, truncated | Number of attempts, incomplete attempts and whether the 4,096-process limit was reached. Zero scans means only the root was available. |
+| peak_concurrent | Largest number of visible processes in a complete scan, including the root. |
+| sampled_cpu_ns | Sum of the largest observed direct CPU counters for each identity. The original command's final OS accounting stays separate. |
+| peak_rss_sum_bytes | Maximum sum of current RSS in one complete scan with all RSS values present. Shared pages can count more than once. |
+| read_bytes, write_bytes | Sums of per-process counters where additive. Linux reports null for tree I/O because waited children may already be included. Windows counts non-disk transfers too. |
+| longest_child_ids | Up to three local IDs ranked by descending span_ns. |
+
+Each span has first_seen_ns and last_seen_ns relative to launch. missing_by_ns records the first subsequent complete scan without that identity, or confirmed PID replacement. A null value means disappearance was not observed. The root uses the measured command interval. A child's span_ns runs from first observation to missing_by_ns or the observation boundary, whichever applies. A tilde marks this estimate. It is neither an exit event nor an exact runtime. Use last_seen_ns for the last positive observation.
+
+Per-span cpu_ns, peak_rss_bytes, read_bytes and write_bytes are observed counter maxima. Missing values are null. A missing contributor makes the relevant cumulative sum unavailable. Sampled totals can miss work between scans, especially near exit. Tree totals must not be added to top-level resource fields. When file analysis is enabled, snapshots cannot identify which child made a change.
 
 ## Filesystem Impact
 

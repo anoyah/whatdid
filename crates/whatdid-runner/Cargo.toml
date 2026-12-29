@@ -8,4 +8,5 @@ license.workspace = true
 thiserror = "2"
 whatdid-core.workspace = true
 whatdid-monitor = { path = "../whatdid-monitor" }
+whatdid-process = { path = "../whatdid-process" }
 whatdid-platform = { path = "../whatdid-platform" }

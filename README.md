@@ -12,7 +12,7 @@ Run a command and inspect its resource costs when it finishes. One binary, no co
 
 - **Resource Analysis** tracks CPU, memory and I/O over time.
 - **Filesystem Impact** compares scoped snapshots and shows changed files, logical byte deltas and optional text diffs.
-- **Execution Timeline** will map subprocess lifetimes in v0.4.
+- **Execution Timeline** maps sampled process lifetimes, overlapping work and the longest observed child spans.
 - **Visual Reports** start in the terminal, with standalone HTML planned for v0.5 and a live TUI for v0.6.
 
 The working name is whatdid. Naming will be reviewed before public release.
@@ -24,6 +24,8 @@ Install stable Rust, then run these commands at the repository root.
 ```sh
 cargo install --path crates/whatdid-cli --locked
 whatdid cargo build
+whatdid --processes -- cargo build
+whatdid --all -- npm install
 whatdid --files --exclude 'vendor/' -- npm install
 whatdid --low-overhead -- git status
 whatdid --ascii -- git status
@@ -31,6 +33,26 @@ whatdid --json -- cargo test > report.json
 ```
 
 By default the summary goes to stderr so stdout remains pipeable. JSON reserves stdout and directs both child streams to stderr. The child keeps its exit code. Arguments and environment are omitted from reports. Child output may still contain secrets.
+
+## Which processes ran together?
+
+```sh
+whatdid --processes -- sh -c 'sleep .3 & (sleep .65; sleep .2) & wait'
+whatdid --json --processes -- cargo test
+```
+
+An excerpt from the first command on macOS shows two overlapping branches.
+
+```text
+Processes  5 observed  /  4 concurrent (sampled)
+bash [75941]                       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  964.54 ms
+├─ sleep [75942]                   ···━━━━━━━━━━━━━·················· ~338.60 ms
+└─ bash [75943]                    ···━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ~867.83 ms
+   ├─ sleep [75944]                ···━━━━━━━━━━━━━━━━━━━━━━━━━······ ~671.55 ms
+   └─ sleep [75947]                ···························━━━━━━━ ~196.28 ms
+```
+
+Bars share a wall-time axis. A tilde marks an estimated child span. Short processes may run entirely between scans. Use --all to add file snapshots to process analysis. See [timeline semantics](docs/CLI.md#execution-timeline) for counter and attribution limits.
 
 ## What changed on disk?
 

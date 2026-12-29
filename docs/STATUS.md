@@ -1,10 +1,21 @@
 # Status
 
-## 0.3.0 — implemented locally, unreleased
+## 0.4.0 — implemented locally, unreleased
+
+Execution Timeline is available with --processes. Use --all to include filesystem snapshots. The new whatdid-process crate tracks observed identities, first and last sightings, disappearance bounds, overlap, aggregate counters and the three longest child spans. The existing resource summary remains separate.
+
+### Current validation
+
+- Apple Silicon macOS passed formatting, strict Clippy, a locked release build and 52 tests in both debug and release. The nested family fixture verified a grandchild, overlapping branches, exit 17, file observation and JSON stream isolation. A manual fan-out run found the root and 40 simultaneous children. Terminal Ctrl+C returned 130.
+- Linux ARM64 passed all 54 workspace tests under Rust 1.100.0 in a network-disabled Docker container. Two discovery tests initially failed because task children files were absent. The /proc stat fallback fixed both failures. The thread children fast path still needs a runtime check on a kernel exposing it.
+- Strict Clippy passed on all six targets. Intel macOS, Linux x86_64 and Windows x86_64 and ARM64 were cross-checked only. Hosted CI has not run.
+- The timeline samples presence and cannot guarantee capture of short-lived processes. A missing process can have exited or left the tree. Retention is capped at 4,096 identities. See [timeline semantics](CLI.md#execution-timeline).
+
+## 0.3.0 baseline
 
 Filesystem Impact is opt-in. The new whatdid-fs crate compares scoped regular-file snapshots, honors nested ignore rules and explicit exclusions, streams optional BLAKE3 hashes and builds bounded text patches. Human reports fold large directories. JSON includes each observed change only when file observation is enabled.
 
-### Current validation
+### Filesystem validation
 
 - Apple Silicon macOS passed make check, a locked release build and 41 tests in both debug and release. Coverage includes snapshot units, real CLI child commands, terminal snapshots, Unicode widths, filtering, same-size writes, symlinks, invalid roots and partial scans.
 - A real temporary-directory run reported seven additions, one modification, one deletion and a net gain of one byte. It preserved stdout and exit 9. Ctrl+C with --files returned 130. An unchanged repository produced an empty change list.
@@ -38,14 +49,14 @@ The single binary runs foreground commands, preserves OS arguments, streams and 
 
 ## Known limits and remaining work
 
-Resource scope differs by OS. There is no process-tree aggregation or descendant cleanup. JSON redirects child stdout to stderr, which may change buffering or terminal detection. Keep the streams separate when parsing. Unix queues the first directed signal during launch after handler installation. Multiple signals during launch can coalesce. Windows preserves shared standard handles to protect stderr and JSON output. Native Windows pipe and console behavior and Linux signal delivery still need runtime validation.
+Resource scope differs by OS. Observation ends with the root command and does not clean up descendants. JSON redirects child stdout to stderr, which may change buffering or terminal detection. Keep the streams separate when parsing. Unix queues the first directed signal during launch after handler installation. Multiple signals during launch can coalesce. Windows preserves shared standard handles to protect stderr and JSON output. Native Windows pipe and console behavior still need runtime validation.
 
 Samples cover the launched process. CPU accounting at exit may include waited descendants. Short commands may have no samples. I/O may be unavailable or partial. Windows reports process transfer counts including non-disk I/O. Long runs use thinning and can miss brief spikes. See [CLI semantics](CLI.md#resource-measurements).
 
-Execution Timeline, standalone HTML, live TUI, history, AI session analysis, benchmarks and distribution remain on the [roadmap](../ROADMAP.md).
+Standalone HTML, live TUI, history, AI session analysis, benchmarks and distribution remain on the [roadmap](../ROADMAP.md).
 
 ## Next
 
-Run native Linux and Windows smoke tests, including Windows early pipe closure and console interrupts. Measure wrapper-only RSS and sustained overhead before making performance claims.
+Run Linux x86_64 and native Windows smoke tests, including early pipe closure and console interrupts. Measure wrapper-only RSS and sustained overhead before making performance claims.
 
-The next milestone is v0.4.0 Execution Timeline. Define process identity, child discovery, lifecycle spans, aggregation and the limitations of short-lived process detection.
+The next milestone is v0.5.0 standalone offline HTML reports with resource charts, file impact and process timelines.

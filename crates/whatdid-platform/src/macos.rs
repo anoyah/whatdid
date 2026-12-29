@@ -5,16 +5,15 @@ use whatdid_core::Counters;
 pub const IO_SOURCE: &str = "macos_diskio";
 
 pub fn sample(child: &Child) -> Counters {
+    counters(child.0.as_raw())
+}
+
+fn counters(pid: i32) -> Counters {
     let mut data = std::mem::MaybeUninit::<libc::rusage_info_v2>::uninit();
     // SAFETY: V2 selects exactly this buffer type. The child remains unreaped
     // until all samples finish. Only a successful call initializes the buffer.
     let info = unsafe {
-        if libc::proc_pid_rusage(
-            child.0.as_raw(),
-            libc::RUSAGE_INFO_V2,
-            data.as_mut_ptr().cast(),
-        ) != 0
-        {
+        if libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V2, data.as_mut_ptr().cast()) != 0 {
             return Counters::default();
         }
         data.assume_init()
@@ -33,4 +32,82 @@ pub fn sample(child: &Child) -> Counters {
         read_bytes: Some(info.ri_diskio_bytesread),
         write_bytes: Some(info.ri_diskio_byteswritten),
     }
+}
+
+fn info(pid: u32) -> Option<libc::proc_bsdinfo> {
+    let mut data = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
+    let len = size_of::<libc::proc_bsdinfo>() as i32;
+    // SAFETY: PROC_PIDTBSDINFO fills exactly proc_bsdinfo. Reject short writes.
+    unsafe {
+        if libc::proc_pidinfo(
+            pid as i32,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            data.as_mut_ptr().cast(),
+            len,
+        ) != len
+        {
+            return None;
+        }
+        Some(data.assume_init())
+    }
+}
+
+fn read(pid: u32) -> Option<whatdid_core::ProcessReading> {
+    let p = info(pid)?;
+    let counters = counters(pid as i32);
+    let check = info(pid)?;
+    if (p.pbi_start_tvsec, p.pbi_start_tvusec, p.pbi_ppid)
+        != (
+            check.pbi_start_tvsec,
+            check.pbi_start_tvusec,
+            check.pbi_ppid,
+        )
+    {
+        return None;
+    }
+    let bytes = if p.pbi_name[0] != 0 {
+        &p.pbi_name[..]
+    } else {
+        &p.pbi_comm[..]
+    };
+    let name = bytes
+        .iter()
+        .take_while(|&&b| b != 0)
+        .map(|&b| b as u8)
+        .collect::<Vec<_>>();
+    Some(whatdid_core::ProcessReading {
+        pid,
+        parent: p.pbi_ppid,
+        birth: p.pbi_start_tvsec * 1_000_000 + p.pbi_start_tvusec,
+        name: String::from_utf8_lossy(&name).into_owned(),
+        counters,
+    })
+}
+
+fn children(pid: u32) -> Option<Vec<u32>> {
+    let mut ids = vec![0u32; 32];
+    loop {
+        // SAFETY: the kernel receives the writable byte length of this pid_t array.
+        let count = unsafe {
+            libc::proc_listchildpids(
+                pid as i32,
+                ids.as_mut_ptr().cast(),
+                size_of_val(ids.as_slice()) as i32,
+            )
+        };
+        let count = usize::try_from(count).ok()?;
+        if count < ids.len() {
+            ids.truncate(count);
+            return Some(ids);
+        }
+        if ids.len() >= 8192 {
+            return None;
+        }
+        ids.resize(ids.len() * 2, 0);
+    }
+}
+
+pub fn processes(child: &Child) -> whatdid_core::ProcessScan {
+    crate::descendants(super::child_id(child), read, children)
 }

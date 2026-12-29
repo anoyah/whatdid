@@ -1,5 +1,16 @@
 # Performance goals
 
+## Local 0.4.0 observation
+
+The stripped Apple Silicon macOS release binary measured 2,271,312 bytes. Python timed the default wrapper and --processes with both output streams sent to /dev/null. Two warmup pairs preceded each set of alternating measured pairs.
+
+| Workload | Pairs | Default median | Process mode median | Paired median difference |
+| --- | ---: | ---: | ---: | ---: |
+| /usr/bin/true | 100 | 4.312 ms | 4.305 ms | +0.019 ms |
+| Shell waiting for parallel 250 ms and 300 ms sleeps | 10 | 324.129 ms | 323.260 ms | -1.733 ms |
+
+These small differences include scheduling noise. They do not establish a speedup or bound sustained overhead. Process discovery cost varies with thread count, process count and OS support. A separate fan-out smoke test observed 41 concurrent processes including the root.
+
 ## Local 0.3.0 observation
 
 The stripped macOS arm64 executable measured 2,203,568 bytes. In a temporary directory containing 1,000 unchanged 4 KiB files, Python timed the release binary running /usr/bin/true with --json and captured streams. Each mode used one warmup and ten measured runs in sequence. Medians include both scans and report generation.

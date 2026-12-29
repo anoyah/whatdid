@@ -22,6 +22,12 @@ struct Args {
     /// Skip periodic sampling and I/O probes, keeping final OS accounting
     #[arg(long)]
     low_overhead: bool,
+    /// Sample the process tree and show overlapping lifetimes
+    #[arg(long, conflicts_with = "low_overhead")]
+    processes: bool,
+    /// Enable process and file observation (metadata by default)
+    #[arg(long, conflicts_with = "low_overhead")]
+    all: bool,
     /// Compare regular files before and after the command (size and mtime)
     #[arg(long)]
     files: bool,
@@ -46,7 +52,8 @@ struct Args {
 
 fn execute(args: Args) -> anyhow::Result<i32> {
     use whatdid_fs::{Mode, Observation};
-    let observe = args.files
+    let observe = args.all
+        || args.files
         || args.hash
         || args.diff
         || args.root.is_some()
@@ -77,6 +84,7 @@ fn execute(args: Args) -> anyhow::Result<i32> {
         &args.command[1..],
         args.json,
         args.low_overhead,
+        args.processes || args.all,
     ) {
         Ok(r) => r,
         Err(e @ Error::Spawn(_)) => {

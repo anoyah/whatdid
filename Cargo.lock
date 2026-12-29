@@ -572,7 +572,7 @@ dependencies = [
 
 [[package]]
 name = "whatdid-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -586,14 +586,14 @@ dependencies = [
 
 [[package]]
 name = "whatdid-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "whatdid-fs"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "blake3",
  "ignore",
@@ -605,14 +605,14 @@ dependencies = [
 
 [[package]]
 name = "whatdid-monitor"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "whatdid-core",
 ]
 
 [[package]]
 name = "whatdid-platform"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "libc",
  "mach2",
@@ -623,8 +623,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "whatdid-process"
+version = "0.4.0"
+dependencies = [
+ "whatdid-core",
+]
+
+[[package]]
 name = "whatdid-report"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "serde_json",
  "unicode-width",
@@ -633,12 +640,13 @@ dependencies = [
 
 [[package]]
 name = "whatdid-runner"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "thiserror",
  "whatdid-core",
  "whatdid-monitor",
  "whatdid-platform",
+ "whatdid-process",
 ]
 
 [[package]]

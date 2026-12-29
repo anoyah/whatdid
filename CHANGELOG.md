@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — Unreleased
+
+- Add --processes for a sampled process tree with overlapping spans, peak observed concurrency, resource totals and the three longest observed child spans.
+- Add --all to combine process discovery with scoped file snapshots. Both process options conflict with --low-overhead.
+- Include an optional JSON processes object with local span IDs, parent links, observation bounds and partial scan indicators. Existing commands retain their report shape.
+- Implement macOS libproc, Linux /proc and Windows Tool Help discovery. Fall back to a Linux parent index on kernels without task children files.
+
 ## 0.3.0 — Unreleased
 
 - Add opt-in filesystem snapshots with --files, --root, repeatable --exclude and --no-gitignore.
