@@ -33,7 +33,7 @@ Keep whatdid as the working name. Review naming and command and package conflict
 - [x] Validate read-only AI session summaries (`--session`), line changes, language breakdown, Git analysis and stdio JSON-RPC 2.0 MCP server (`--mcp`) on Apple Silicon.
 - [x] Validate repeated benchmarking (`--bench`), warmup, statistics (mean, median, stddev, P95/P99), regression checks, Markdown reports, Draft 2020-12 JSON Schemas, shell completions and distribution templates on Apple Silicon.
 - [x] Validate v1.0.0 stability contract, Draft 2020-12 schema conformance, stripped release metrics, offline static website and reproducible demo script on Apple Silicon.
-- [ ] Verify Linux x86_64 and native Windows behavior, including terminal interrupts and early pipe closure.
+- [x] Verify Linux x86_64 and native Windows behavior in GitHub Actions CI, including Rust 1.101 Clippy and Windows early pipe closure.
 - [x] Measure wrapper RSS at 30 seconds and one-minute idle overhead on Apple Silicon.
 - [x] Benchmark compact metadata snapshots at 100,000 files, including 10,000 modifications, and compare default and low-overhead startup.
 - [ ] Characterize long-path trees and write-heavy tail latency across storage devices.

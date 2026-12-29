@@ -18,4 +18,5 @@
 
 - Verified on Apple Silicon macOS: `cargo fmt`, strict Clippy (`-D warnings`) on both default and `--no-default-features` builds, 125 workspace tests (default) and 47 CLI tests (lean).
 - Verified in offline Linux ARM64 Docker (`rust:1.100-bookworm`, `rustc 1.100.0`, `--network none`): 129 workspace tests (default, including `/proc` and non-UTF-8 path tests) and 47 CLI tests (lean).
-- Pending before public release: native Windows runtime validation, Linux x86_64 hosted CI run and pre-release naming review.
+- Verified on GitHub Actions CI across `macos-latest`, `ubuntu-latest` (x86_64) and `windows-latest` (fmt, strict Rust 1.101 Clippy, workspace tests and native Windows early pipe closure smoke check).
+- Pending before public release: pre-release naming review and native interactive Windows console key validation.

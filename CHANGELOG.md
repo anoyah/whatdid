@@ -5,6 +5,7 @@
 - Integrate opt-in filesystem impact observation (`--files`, `--root`, `--exclude`, `--no-gitignore`) into `--bench` so repeated runs no longer silently ignore file flags.
 - Add optional `files_delta_bytes` (`BenchmarkReport`) and `files` (`BenchRun`) fields with `skip_serializing_if = "Option::is_none"` to preserve full v1.0 JSON backward compatibility when file observation is disabled.
 - Render `File Δ` / `File dB` stats and last-run `+added ~modified -deleted` summary in terminal benchmark tables and `File Delta` in Markdown reports.
+- Fix Windows early pipe closure leakage by clearing `HANDLE_FLAG_INHERIT` on original standard handles before `Command::spawn()` (`274bc0a`), and switch `percent()` to `bool::then_some` for Rust 1.101 Clippy (`b6277cb`).
 - Add draft release notes in [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
 
 ## 1.3.0 — Unreleased

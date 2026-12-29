@@ -4,7 +4,9 @@
 
 Integrated opt-in filesystem impact observation into `--bench` (`--files`, `--root`, `--exclude`, `--no-gitignore`) with backward-compatible optional JSON fields (`files_delta_bytes`, `samples[].files`), terminal/Markdown rendering and draft release notes ([RELEASE_NOTES.md](RELEASE_NOTES.md)). Both default (125 tests) and lean `--no-default-features` (47 CLI tests) builds pass strict Clippy and test suites on Apple Silicon macOS.
 
-Offline Linux ARM64 Docker validation (`rust:1.100-bookworm`, `rustc 1.100.0`, `--network none`) passed all **129 tests across 28 suites** (default, including Linux-only `/proc` and non-UTF-8 path tests and bundled SQLite 3) and all **47 tests across 10 suites** (`--no-default-features`). Linux x86_64 and native Windows remain pending.
+Offline Linux ARM64 Docker validation (`rust:1.100-bookworm`, `rustc 1.100.0`, `--network none`) passed all **129 tests across 28 suites** (default, including Linux-only `/proc` and non-UTF-8 path tests and bundled SQLite 3) and all **47 tests across 10 suites** (`--no-default-features`).
+
+GitHub Actions CI (`macos-latest`, `ubuntu-latest`, `windows-latest`) passed `cargo fmt --check`, strict `cargo clippy -- -D warnings` (Rust 1.101), `cargo test --locked --workspace` and the native Windows early pipe closure smoke test after fixing inherited duplicate handle leakage (`274bc0a`) and `bool::then_some` (`b6277cb`).
 
 ## 1.3.0 — implemented locally, unreleased
 
