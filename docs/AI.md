@@ -35,6 +35,7 @@ The MCP server communicates over newline-delimited JSON-RPC 2.0 on stdin/stdout 
 | `whatdid_history_compare` | Compare two recorded runs (`spec`, e.g. `"1..2"` or `"prev..latest"`). |
 | `whatdid_history_trends` | Compute trend statistics (min, median, mean, max, delta) for matching runs. |
 | `whatdid_history_stats` | Inspect SQLite database path, size, schema version and counts. |
+| `whatdid_regression_check` | Compare the latest recorded run against the median of prior matching runs and report regression status. |
 
 ## Claude Code example
 

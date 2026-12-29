@@ -135,8 +135,9 @@ fn mcp_stdio_readonly_protocol_and_tools() {
         json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"whatdid_history_compare","arguments":{"spec":"1..2"}}}),
         json!({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"whatdid_history_trends","arguments":{"tag":"ci"}}}),
         json!({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"whatdid_history_stats","arguments":{}}}),
-        json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}),
-        json!({"jsonrpc":"2.0","id":11,"method":"unknown/method"}),
+        json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"whatdid_regression_check","arguments":{"tag":"ci","max_regression_percent":500}}}),
+        json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}),
+        json!({"jsonrpc":"2.0","id":12,"method":"unknown/method"}),
     ];
 
     {
@@ -155,13 +156,13 @@ fn mcp_stdio_readonly_protocol_and_tools() {
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
 
-    // 11 ids + 1 parse error = 12 responses (notification emits none)
-    assert_eq!(lines.len(), 12);
+    // 12 ids + 1 parse error = 13 responses (notification emits none)
+    assert_eq!(lines.len(), 13);
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "whatdid");
     assert_eq!(lines[1]["id"], 2);
 
     let tools = lines[2]["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 6);
+    assert_eq!(tools.len(), 7);
     assert!(
         tools
             .iter()
@@ -193,7 +194,13 @@ fn mcp_stdio_readonly_protocol_and_tools() {
         serde_json::from_str(lines[8]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(stats_val["total_runs"], 2);
 
-    assert_eq!(lines[9]["result"]["isError"], true);
-    assert_eq!(lines[10]["error"]["code"], -32601);
-    assert_eq!(lines[11]["error"]["code"], -32700);
+    let reg_val: Value =
+        serde_json::from_str(lines[9]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(reg_val["latest_id"], 2);
+    assert_eq!(reg_val["baseline_runs"], 1);
+    assert_eq!(reg_val["regression"]["passed"], true);
+
+    assert_eq!(lines[10]["result"]["isError"], true);
+    assert_eq!(lines[11]["error"]["code"], -32601);
+    assert_eq!(lines[12]["error"]["code"], -32700);
 }

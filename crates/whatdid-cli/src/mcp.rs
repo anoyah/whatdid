@@ -2,6 +2,7 @@ use crate::history::resolve_db_path;
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 use std::path::Path;
+use whatdid_core::bench::{BenchStats, RegressionCheck};
 use whatdid_core::history::{HistoryQuery, StatusFilter};
 use whatdid_history::{HistoryStore, now_ms, parse_compare_spec, parse_since};
 
@@ -202,6 +203,21 @@ fn tool_definitions() -> Value {
                 "properties": {},
                 "additionalProperties": false
             }
+        },
+        {
+            "name": "whatdid_regression_check",
+            "description": "Compare the latest recorded run against the median of prior matching runs and report whether wall time regressed beyond max_regression_percent (read-only).",
+            "annotations": ro,
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "program": { "type": "string", "description": "Filter by executable basename" },
+                    "tag": { "type": "string", "description": "Filter by user-supplied tag" },
+                    "max_regression_percent": { "type": "number", "minimum": 0, "description": "Maximum allowed regression percentage (default 10.0)" },
+                    "baseline_runs": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Number of prior runs used for the baseline median (default 5)" }
+                },
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -308,6 +324,54 @@ fn call_tool(name: &str, args: &Value, root: &Path, explicit_db: Option<&Path>) 
                 },
                 Err(e) => tool_err(e.to_string()),
             }
+        }
+        "whatdid_regression_check" => {
+            let store = match open_store(explicit_db) {
+                Ok(s) => s,
+                Err(e) => return tool_err(e),
+            };
+            let max_pct = args
+                .get("max_regression_percent")
+                .and_then(Value::as_f64)
+                .unwrap_or(10.0);
+            if !max_pct.is_finite() || max_pct < 0.0 {
+                return tool_err("argument 'max_regression_percent' must be a non-negative number");
+            }
+            let baseline_runs = args
+                .get("baseline_runs")
+                .and_then(Value::as_u64)
+                .map(|v| v.clamp(1, 100) as usize)
+                .unwrap_or(5);
+            let query = match parse_query(args, baseline_runs + 1) {
+                Ok(mut q) => {
+                    q.limit = Some(baseline_runs + 1);
+                    q
+                }
+                Err(e) => return tool_err(e),
+            };
+            let rows = match store.query(&query) {
+                Ok(r) => r,
+                Err(e) => return tool_err(e.to_string()),
+            };
+            if rows.len() < 2 {
+                return tool_err("need at least 2 matching recorded runs to check for regression");
+            }
+            let latest = &rows[0];
+            let prior = &rows[1..];
+            let Some(base_stats) =
+                BenchStats::from_values(prior.iter().map(|r| r.elapsed_ns as f64))
+            else {
+                return tool_err("unable to compute baseline median from prior runs");
+            };
+            let check =
+                RegressionCheck::evaluate(base_stats.median, latest.elapsed_ns as f64, max_pct);
+            let payload = json!({
+                "latest_id": latest.id,
+                "baseline_runs": prior.len(),
+                "baseline_stats_ns": base_stats,
+                "regression": check,
+            });
+            tool_ok(payload.to_string())
         }
         other => tool_err(format!("unknown tool: {other}")),
     }

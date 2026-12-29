@@ -17,11 +17,15 @@ fn assert_required_keys(value: &Value, schema: &Value, label: &str) {
 }
 
 #[test]
-fn version_matches_workspace_1_0_0() {
+fn version_matches_workspace_package() {
     let out = bin().arg("--version").output().unwrap();
     assert_eq!(out.status.code(), Some(0));
     let txt = String::from_utf8_lossy(&out.stdout);
-    assert!(txt.contains("1.0.0"), "unexpected version output: {txt}");
+    let expected = env!("CARGO_PKG_VERSION");
+    assert!(
+        txt.contains(expected),
+        "unexpected version output: {txt} (expected {expected})"
+    );
 }
 
 #[test]

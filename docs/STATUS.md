@@ -1,5 +1,9 @@
 # Status
 
+## 1.1.0 — implemented locally, unreleased
+
+Added read-only MCP `whatdid_regression_check` (7 tools total), reusable PR benchmark regression gate workflow ([`.github/workflows/benchmark-pr.yml`](../.github/workflows/benchmark-pr.yml)), tool comparison guide ([COMPARISON.md](COMPARISON.md)) and deep-path / write-heavy release observations ([BENCHMARKS.md](BENCHMARKS.md)).
+
 ## 1.0.0 — local release candidate, unreleased
 
 All engineering milestones on the [roadmap](../ROADMAP.md) (v0.1.0 through v1.0.0) are implemented locally. The v1.0 SemVer stability contract ([STABILITY.md](STABILITY.md)), schema conformance tests, offline static website (`website/`), reproducible demo script (`docs/demos/run-demos.sh`) and fresh release measurements ([BENCHMARKS.md](BENCHMARKS.md)) are complete.

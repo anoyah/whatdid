@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — Unreleased
+
+- Add `whatdid_regression_check` to the read-only MCP server (`--mcp`) to compare the latest recorded run against the median of prior matching runs (now 7 strictly read-only MCP tools).
+- Add a reusable PR benchmark regression gate template ([`.github/workflows/benchmark-pr.yml`](.github/workflows/benchmark-pr.yml)).
+- Add a positioning comparison guide against `time`, `hyperfine` and `strace`/`dtruss` ([docs/COMPARISON.md](docs/COMPARISON.md)).
+- Record deep-path (20 levels × 10 files) and write-heavy (`dd` 16 MiB) release observations on Apple Silicon in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+- Audited the pre-existing `crates/whatdid-platform/src/win.rs` `Drop for RawTerminal` implementation: safe (field `File` destructor still runs to close `CONIN$`), left uncommitted as unrelated work.
+
 ## 1.0.0 — Unreleased
 
 - Establish the v1.0 SemVer stability contract for CLI flags, exit codes, Draft 2020-12 JSON Schemas and privacy guarantees ([docs/STABILITY.md](docs/STABILITY.md)).

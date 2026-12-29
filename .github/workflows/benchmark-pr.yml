@@ -1,0 +1,32 @@
+# Reusable benchmark regression gate template.
+# Adapt the build/command lines to your repository before enabling.
+name: Benchmark Gate
+
+on:
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build whatdid
+        run: cargo build --release --locked -p whatdid-cli
+
+      - name: Run benchmark against baseline
+        id: bench
+        continue-on-error: true
+        run: |
+          ./target/release/whatdid --bench --runs 10 --warmup 2 \
+            --baseline benchmarks/baseline.json \
+            --max-regression 10 \
+            --markdown -- /usr/bin/true > bench.md
+          cat bench.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail on regression
+        if: steps.bench.outcome == 'failure'
+        run: exit 1

@@ -4,7 +4,7 @@
 
 Understand what happens when you run a command.
 
-[简体中文](README.zh-CN.md) · [CLI](docs/CLI.md) · [Stability](docs/STABILITY.md) · [AI & MCP](docs/AI.md) · [Distribution](docs/DISTRIBUTION.md) · [Roadmap](ROADMAP.md)
+[简体中文](README.zh-CN.md) · [CLI](docs/CLI.md) · [Comparison](docs/COMPARISON.md) · [Stability](docs/STABILITY.md) · [AI & MCP](docs/AI.md) · [Distribution](docs/DISTRIBUTION.md) · [Roadmap](ROADMAP.md)
 
 Run a command and inspect its resource costs when it finishes. One binary, no configuration, daemon, telemetry or project-local logs.
 

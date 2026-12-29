@@ -13,6 +13,17 @@ Measured with `target/release/whatdid --bench --runs 10 --warmup 2`:
 
 These values are local warm-cache observations on Apple Silicon and are reported separately from cross-platform performance goals.
 
+### 1.1.0 deep-path and write-heavy observations
+
+Apple Silicon macOS (arm64), `target/release/whatdid` (warm cache):
+
+| Workload | Runs | Min | Median | Mean | P95 / Max | Peak RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 20-level deep tree (200 files, `--files --root`, end-to-end) | 5 | 10.414 ms | 11.295 ms | 11.317 ms | 11.823 ms max | N/A (external timer) |
+| Write-heavy `dd` (16 MiB sequential write, `--bench`) | 3 | 23.44 ms | 36.85 ms | 53.77 ms | 94.61 ms P95 / 101.03 ms max | 2.17 MiB |
+
+Note: `--bench` does not run `--files` snapshots inside each iteration; the deep-tree row was timed externally around `whatdid --files --root`.
+
 ## 0.6.1 metadata follow-up
 
 The baseline for this section is the initial 0.6.1 commit dea3cc1. Both builds used the same stripped release profile, macOS 27.3.1 arm64, Apple M3 Pro, Rust 1.100.1 and Python 3.14.3. The release binary grew from 2,472,256 to 2,505,920 bytes. Reproduce with the original executable saved separately before rebuilding.
