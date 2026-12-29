@@ -20,7 +20,9 @@ pub(super) struct Scope {
 
 #[derive(Default)]
 pub(super) struct Snapshot {
-    pub entries: BTreeMap<PathBuf, Entry>,
+    // Keys consist exclusively of joined read_dir names, with no aliases
+    // such as "." or repeated separators. Compare native units directly.
+    pub entries: BTreeMap<std::ffi::OsString, Entry>,
     pub skipped: HashSet<PathBuf>,
     pub errors: usize,
 }
@@ -109,10 +111,17 @@ impl Scope {
                 {
                     matchers.insert(dir.clone(), matcher);
                 }
-                let mut names = fs::read_dir(&absolute)?
-                    .map(|e| e.map(|e| e.file_name()))
-                    .collect::<io::Result<Vec<_>>>()?;
-                names.sort_unstable();
+                let mut names = Vec::new();
+                for entry in fs::read_dir(&absolute)? {
+                    if cancelled() {
+                        return Err(io::Error::other("interrupted"));
+                    }
+                    names.push(entry?.file_name());
+                }
+                // Only the diff text budget depends on traversal order.
+                if self.mode == Mode::Diff {
+                    names.sort_unstable();
+                }
                 Ok(names)
             })();
             let Ok(names) = list else {
@@ -127,8 +136,12 @@ impl Scope {
                 if name.eq_ignore_ascii_case(".git") {
                     continue;
                 }
-                let path = dir.join(name);
-                let full = self.root.join(&path);
+                let full = absolute.join(&name);
+                let path = if dir.as_os_str().is_empty() {
+                    PathBuf::from(name)
+                } else {
+                    dir.join(name)
+                };
                 let Ok(meta) = full.symlink_metadata() else {
                     result.errors += 1;
                     result.skipped.insert(path);
@@ -136,12 +149,13 @@ impl Scope {
                 };
                 let is_dir = meta.is_dir();
                 let ignored = self.exclude.matched(&full, is_dir).is_ignore()
-                    || dir
-                        .ancestors()
-                        .filter_map(|d| matchers.get(d))
-                        .map(|m| m.matched(&full, is_dir))
-                        .find(|m| !m.is_none())
-                        .is_some_and(|m| m.is_ignore());
+                    || !matchers.is_empty()
+                        && dir
+                            .ancestors()
+                            .filter_map(|d| matchers.get(d))
+                            .map(|m| m.matched(&full, is_dir))
+                            .find(|m| !m.is_none())
+                            .is_some_and(|m| m.is_ignore());
                 if ignored || link(&meta) || (!is_dir && !meta.is_file()) {
                     result.skipped.insert(path);
                 } else if is_dir {
@@ -149,7 +163,7 @@ impl Scope {
                 } else {
                     match capture(&full, meta, self.mode, &mut budget, cancelled) {
                         Ok(entry) => {
-                            result.entries.insert(path, entry);
+                            result.entries.insert(path.into_os_string(), entry);
                         }
                         Err(_) => {
                             result.errors += 1;

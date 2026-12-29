@@ -1,5 +1,59 @@
 # Performance goals
 
+## Local 0.6.1 comparison
+
+Apple M3 Pro, macOS 27.3.1 arm64, Rust 1.100.1, Python 3.14.3. Both binaries were built locally with the workspace release profile (thin LTO, stripped, compiler cache disabled). The original 45d32a1 executable was saved before edits. Size changed from **2,472,272 to 2,472,256 bytes**. The pre-existing Windows-only local edit does not enter these macOS builds.
+
+From the repository root, supply two distinct release builds. The second command needs access to ps. The last command requires a controlling terminal.
+
+```sh
+TERM=xterm python3 scripts/bench.py target/base060 target/release/whatdid
+TERM=xterm LONG_ONLY=1 python3 scripts/bench.py target/base060 target/release/whatdid
+python3 scripts/check_tty.py target/release/whatdid
+```
+
+### Elapsed time in milliseconds
+
+Each repeated workload has one discarded warmup triplet. The harness alternates direct/old/new and reverse order. Values are medians. Extra time is the median of within-triplet differences from direct execution. Negative values reflect run variation. No-op paired P95 was 3.240 ms before and 3.411 ms after (nearest rank). This is warm end-to-end startup with reporting, not cold loader time.
+
+| Workload | Runs each | Direct | 0.6.0 | 0.6.1 | Extra old | Extra new |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| /usr/bin/true | 100 | 2.602 | 5.200 | 5.121 | 2.550 | 2.581 |
+| Sleep 50 ms | 10 | 60.151 | 64.781 | 61.870 | 4.293 | 3.255 |
+| Sum 8 million squares | 3 | 389.715 | 401.512 | 400.609 | 9.393 | 2.709 |
+| 128 MiB bytearray and 300 ms sleep | 3 | 351.845 | 352.054 | 350.022 | 0.210 | -0.440 |
+| Shell with 40 parallel sleeps, --processes | 3 | 340.244 | 344.191 | 335.932 | 7.101 | -7.273 |
+| 10,000 empty files | 3 | 2.937 | 97.619 | 78.511 | 94.681 | 76.007 |
+| 100,000 empty files | 3 | 2.885 | 950.997 | 852.266 | 948.111 | 849.503 |
+| Append one byte to 10,000 of 100,000 files | 3 | 433.182 | 1445.999 | 1419.037 | 976.840 | 985.855 |
+| Sleep 60 s | 1 | 60015.857 | 60016.846 | 60015.958 | 0.989 | 0.102 |
+| Sleep 60 s, --live | 1 | 60011.402 | 60057.646 | 60088.522 | 46.244 | 77.120 |
+
+### CPU and memory
+
+Each cell gives median user plus system CPU in ms and peak RSS in MiB from wait4. These are OS accounting values for the launched workload, potentially including waited children. Do not subtract peak RSS values to estimate wrapper memory. Default streams go to /dev/null. Live stderr goes to a drained PTY. The harness and drain thread are outside child accounting.
+
+| Workload | Direct CPU / RSS | 0.6.0 CPU / RSS | 0.6.1 CPU / RSS |
+| --- | ---: | ---: | ---: |
+| No-op | 1.479 / 0.938 | 3.757 / 2.422 | 3.701 / 2.484 |
+| Short | 3.492 / 1.000 | 7.018 / 2.422 | 4.942 / 2.484 |
+| CPU | 387.257 / 12.891 | 398.435 / 12.828 | 397.222 / 12.969 |
+| Memory | 41.182 / 141.047 | 43.256 / 140.844 | 43.714 / 140.906 |
+| Fan-out | 96.145 / 2.031 | 108.586 / 2.766 | 102.378 / 2.750 |
+| 10k | 1.574 / 0.938 | 95.958 / 8.047 | 76.719 / 7.141 |
+| 100k | 1.763 / 0.938 | 947.184 / 56.000 | 848.443 / 46.453 |
+| 10k changes | 412.697 / 13.266 | 1400.229 / 56.078 | 1343.382 / 46.875 |
+| Long | 2.627 / 0.969 | 13.303 / 2.375 | 12.970 / 2.391 |
+| Live | 3.838 / 0.969 | 138.231 / 3.531 | 136.917 / 3.250 |
+
+The two 60-second scenarios ran separately with each triplet sleeping concurrently. At 30 seconds ps measured wrapper-only RSS of 1,792 → 1,728 KiB for default and 3,056 → 2,624 KiB for live. CPU above direct was 10.676 → 10.343 ms and 134.393 → 133.079 ms respectively. The live sessions each emitted 719 cursor-home markers including setup. An earlier final-build trial recorded extra wall times of 1.998 → 1.012 ms and 66.078 → 65.213 ms. Two trials cannot establish sustained latency or exclude leaks.
+
+### Interpretation
+
+Metadata scans use a single temporary directory and --root. Estimated effective throughput (twice the file count divided by wrapped wall time) rose from 205k to 255k entries/s at 10k and from 210k to 235k at 100k. This includes process startup, comparison and rendering. The 100k median fell 10.4% and peak RSS fell 17.0%. The full snapshots still exceed the 10 MB goal on large directories.
+
+The change-heavy case showed no reliable wall-time gain. An earlier trial overlapping compilation measured 2,325.345 → 3,036.561 ms. A repeat after compilation measured 1,405.312 → 1,685.068 ms before the last Unix TTY fix. The table uses the final binary and shows a small increase in paired overhead. These warm-cache runs share a machine with other activity. There is no guarantee of improvement for cold disks, nested projects, hash/diff workloads or other operating systems.
+
 ## Local 0.4.0 observation
 
 The stripped Apple Silicon macOS release binary measured 2,271,312 bytes. Python timed the default wrapper and --processes with both output streams sent to /dev/null. Two warmup pairs preceded each set of alternating measured pairs.

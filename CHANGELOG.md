@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 — Unreleased
+
+- Fix live pause, idle input spinning on Darwin, raw terminal restoration on detach and fallback when the waiter cannot start. Add Windows console key handling (cross-checked at compile time only).
+- Share final accounting between live and standard commands. Stop observer sessions on root identity changes and Unix zombies. Windows now checks process signaling rather than treating exit 259 as running.
+- CLI change. Reject unavailable targets, PID zero and unsupported watch hash/diff requests with exit 2. Observer resource I/O now measures bytes since attachment. Missing baselines stay unavailable.
+- Experimental JSON change. Event reports include `files.dropped_events`, preserve non-UTF-8 identity and report known before sizes. Terminal and HTML disclose dropped events.
+- Reduce snapshot comparison and large event batch costs. See the [audit](docs/AUDIT.md) and [measurements](docs/BENCHMARKS.md).
+
 ## 0.6.0 — Unreleased
 
 - Add `--live` to display an alternate-screen live TUI with dynamic CPU, memory and I/O sparkline charts, a live hierarchical process tree and recent file events while a command runs. Supports `1-3`/`Tab` view switching, `Space`/`p` pause, `j`/`k`/arrow scrolling and `q` detach without killing the command. Falls back cleanly on non-TTY stderr.

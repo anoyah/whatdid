@@ -7,6 +7,26 @@ fn start(root: &Path, mode: Mode) -> Observation {
 }
 
 #[test]
+fn rename_is_two_observations_without_attribution() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::write(root.join("old"), "abc").unwrap();
+    let scan = start(root, Mode::Hash);
+    fs::rename(root.join("old"), root.join("new")).unwrap();
+    let files = scan.finish(|| false);
+    assert_eq!(
+        (
+            files.added,
+            files.deleted,
+            files.modified,
+            files.delta_bytes
+        ),
+        (1, 1, 0, 0)
+    );
+    assert_eq!(files.changes[0].after_hash, files.changes[1].before_hash);
+}
+
+#[test]
 fn metadata_uses_logical_sizes_and_relative_paths() {
     let d = tempdir().unwrap();
     let p = d.path();

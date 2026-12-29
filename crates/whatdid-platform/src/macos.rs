@@ -13,7 +13,8 @@ pub fn sample_pid(pid: u32) -> Counters {
 }
 
 pub fn process_alive(pid: u32) -> bool {
-    info(pid).is_some()
+    // Darwin's proc_bsdinfo reports SZOMB (5) until the parent reaps it.
+    info(pid).is_some_and(|p| p.pbi_status != 5)
 }
 
 pub fn process_name(pid: u32) -> Option<String> {

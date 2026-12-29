@@ -13,10 +13,12 @@ pub fn sample_pid(pid: u32) -> Counters {
 
 pub fn process_alive(pid: u32) -> bool {
     let stat = format!("/proc/{pid}/stat");
-    std::fs::read(stat)
-        .ok()
-        .and_then(|bytes| identity(&bytes))
-        .is_some()
+    std::fs::read(stat).ok().is_some_and(|bytes| {
+        let Some(end) = bytes.iter().rposition(|&b| b == b')') else {
+            return false;
+        };
+        !matches!(bytes.get(end + 2), None | Some(b'Z' | b'X' | b'x'))
+    })
 }
 
 pub fn process_name(pid: u32) -> Option<String> {
@@ -149,22 +151,7 @@ fn parents() -> Option<std::collections::HashMap<u32, Vec<u32>>> {
 }
 
 pub fn processes(child: &Child) -> whatdid_core::ProcessScan {
-    let mut fallback = std::cell::OnceCell::new();
-    crate::descendants(super::child_id(child), read, |pid| {
-        if fallback.get().is_none()
-            && let Some(ids) = children(pid)
-        {
-            return Some(ids);
-        }
-        fallback.get_or_init(parents);
-        Some(
-            fallback
-                .get_mut()?
-                .as_mut()?
-                .remove(&pid)
-                .unwrap_or_default(),
-        )
-    })
+    processes_by_pid(super::child_id(child))
 }
 
 #[cfg(test)]

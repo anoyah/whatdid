@@ -47,6 +47,13 @@ pub fn render(files: &FileImpact, width: usize, ascii: bool, color: bool) -> Str
         lines.push(style(fit(&header, width, ascii), color, 1));
         lines.push(super::wrap(&counts.replace('·', "|"), width));
     }
+    if let Some(n @ 1..) = files.dropped_events {
+        lines.push(style(
+            super::wrap(&format!("{n} earlier events omitted"), width),
+            color,
+            33,
+        ));
+    }
     if files.scan_errors > 0 {
         lines.push(style(
             super::wrap(

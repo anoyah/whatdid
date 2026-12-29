@@ -22,14 +22,8 @@ pub struct Observation {
     report: FileImpact,
 }
 
-impl Observation {
-    pub fn begin(
-        root: &Path,
-        exclusions: &[String],
-        gitignore: bool,
-        mode: Mode,
-    ) -> io::Result<Self> {
-        let label = display(root);
+impl Scope {
+    fn new(root: &Path, exclusions: &[String], gitignore: bool, mode: Mode) -> io::Result<Self> {
         let root = root.canonicalize()?;
         if !root.is_dir() {
             return Err(io::Error::other("observation root must be a directory"));
@@ -41,12 +35,24 @@ impl Observation {
             }
             builder.add_line(None, pattern).map_err(io::Error::other)?;
         }
-        let scope = Scope {
+        Ok(Self {
             root,
             exclude: builder.build().map_err(io::Error::other)?,
             gitignore,
             mode,
-        };
+        })
+    }
+}
+
+impl Observation {
+    pub fn begin(
+        root: &Path,
+        exclusions: &[String],
+        gitignore: bool,
+        mode: Mode,
+    ) -> io::Result<Self> {
+        let label = display(root);
+        let scope = Scope::new(root, exclusions, gitignore, mode)?;
         let before = scope.scan(|| false);
         let report = FileImpact {
             root: label,
@@ -84,10 +90,11 @@ impl Observation {
                 report.scan_errors += 1;
                 return report;
             }
-            if path.ancestors().any(|p| after.skipped.contains(p)) {
+            let new = after.entries.remove(&path);
+            let path = Path::new(&path);
+            if new.is_none() && path.ancestors().any(|p| after.skipped.contains(p)) {
                 continue;
             }
-            let new = after.entries.remove(&path);
             if let Some(n) = &new
                 && old.size == n.size
                 && match scope.mode {
@@ -97,17 +104,18 @@ impl Observation {
             {
                 continue;
             }
-            record(&mut report, &path, Some(old), new, &mut budget);
+            record(&mut report, path, Some(old), new, &mut budget);
         }
         for (path, new) in after.entries {
             if cancelled() {
                 report.scan_errors += 1;
                 return report;
             }
+            let path = Path::new(&path);
             if path.ancestors().any(|p| before.skipped.contains(p)) {
                 continue;
             }
-            record(&mut report, &path, None, Some(new), &mut budget);
+            record(&mut report, path, None, Some(new), &mut budget);
         }
         report.changes.sort_unstable_by(|a, b| a.path.cmp(&b.path));
         report
@@ -121,6 +129,18 @@ fn display(path: &Path) -> String {
     } else {
         s.into_owned()
     }
+}
+
+fn path_hex(path: &Path) -> Option<String> {
+    path.to_str().is_none().then(|| {
+        use std::fmt::Write;
+        let bytes = path.as_os_str().as_encoded_bytes();
+        let mut hex = String::with_capacity(bytes.len() * 2);
+        for byte in bytes {
+            write!(hex, "{byte:02x}").expect("writing to a String cannot fail");
+        }
+        hex
+    })
 }
 
 fn record(
@@ -146,14 +166,7 @@ fn record(
     report.delta_bytes += delta_bytes;
     let mut change = FileChange {
         path: display(path),
-        path_bytes_hex: path.to_str().is_none().then(|| {
-            use std::fmt::Write;
-            let mut hex = String::new();
-            for byte in path.as_os_str().as_encoded_bytes() {
-                write!(hex, "{byte:02x}").expect("writing to a String cannot fail");
-            }
-            hex
-        }),
+        path_bytes_hex: path_hex(path),
         kind,
         before_bytes,
         after_bytes,

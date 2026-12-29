@@ -1,8 +1,9 @@
+pub use std::process::Child;
 use std::{
     ffi::{OsStr, OsString},
     io,
     os::windows::io::AsRawHandle,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
 };
 use whatdid_core::Usage;
 use windows::{
@@ -115,22 +116,25 @@ pub fn sample_pid(pid: u32) -> whatdid_core::Counters {
     let Ok(raw) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else {
         return whatdid_core::Counters::default();
     };
+    // SAFETY: transfer the successful OpenProcess result exactly once.
     let handle = unsafe { OwnedHandle::from_raw_handle(raw.0) };
     counters(HANDLE(handle.as_raw_handle())).0
 }
 pub fn process_alive(pid: u32) -> bool {
     use std::os::windows::io::{FromRawHandle, OwnedHandle};
-    use windows::Win32::System::Threading::{
-        GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-    };
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
     // SAFETY: only a successful OpenProcess returns an owned process handle.
-    let Ok(raw) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else {
+    let Ok(raw) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else {
         return false;
     };
+    // SAFETY: transfer the successful OpenProcess result exactly once.
     let handle = unsafe { OwnedHandle::from_raw_handle(raw.0) };
-    let mut code = 0u32;
-    // STILL_ACTIVE is 259.
-    unsafe { GetExitCodeProcess(HANDLE(handle.as_raw_handle()), &mut code).is_ok() && code == 259 }
+    // SAFETY: the owned handle permits a zero-timeout wait. Exit code 259
+    // is also a legitimate final status, so never infer liveness from it.
+    unsafe {
+        WaitForSingleObject(HANDLE(handle.as_raw_handle()), 0)
+            == windows::Win32::Foundation::WAIT_TIMEOUT
+    }
 }
 pub fn process_name(pid: u32) -> Option<String> {
     use std::os::windows::io::{FromRawHandle, OwnedHandle};
@@ -271,15 +275,38 @@ pub fn width() -> Option<usize> {
     terminal_size().map(|(cols, _)| cols)
 }
 
-pub struct RawTerminal;
+pub struct RawTerminal(std::fs::File);
 
 impl RawTerminal {
     pub fn enter() -> io::Result<Option<Self>> {
-        Ok(None)
+        // Read input records directly without changing console modes or stdin.
+        std::fs::File::open("CONIN$").map(Self).map(Some)
     }
 
     pub fn poll_key(&self, timeout: std::time::Duration) -> Option<crate::Key> {
-        std::thread::sleep(timeout);
-        None
+        let input = HANDLE(self.0.as_raw_handle());
+        let mut record = [INPUT_RECORD::default()];
+        let mut count = 0;
+        let ms = timeout.as_millis().min(u128::from(INFINITE - 1)) as u32;
+        // SAFETY: self owns the handle, the single-record slice and count are
+        // writable, and only a returned KEY_EVENT permits reading KeyEvent.
+        unsafe {
+            if WaitForSingleObject(input, ms) != WAIT_OBJECT_0 {
+                return None;
+            }
+            ReadConsoleInputW(input, &mut record, &mut count).ok()?;
+            if count != 1 || u32::from(record[0].EventType) != KEY_EVENT {
+                return None;
+            }
+            let key = record[0].Event.KeyEvent;
+            if !key.bKeyDown.as_bool() {
+                return None;
+            }
+            match key.wVirtualKeyCode {
+                0x26 => Some(crate::Key::Up),
+                0x28 => Some(crate::Key::Down),
+                _ => crate::decode_key(&[u8::try_from(key.uChar.UnicodeChar).ok()?]),
+            }
+        }
     }
 }

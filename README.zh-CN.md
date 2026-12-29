@@ -39,6 +39,8 @@ whatdid --watch --root ./src
 whatdid --watch --pid 12345 --root ./src --html session.html
 ```
 
+需要从同一终端读取输入的命令请用普通模式。观察会话最多保留最近 512 条元数据事件。平台验证范围和测量限制见 [v0.6.1 审计报告](docs/AUDIT.md)。
+
 `--live` 在备用屏幕中显示实时 CPU、RSS 和 I/O 趋势图、动态进程树以及最近文件事件（`1-3`/`Tab` 切换视图，`Space`/`p` 暂停，`j`/`k` 滚动，`q` 退出界面）。`--watch` 支持以只读方式附加观察已有 PID 和/或目录，不会启动或终止目标进程。详见[实时与观察模式说明](docs/CLI.md#live-tui-and-observer-sessions)。
 
 ## 独立离线 HTML 报告

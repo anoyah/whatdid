@@ -1,5 +1,11 @@
 # Status
 
+## 0.6.1 — local quality review, unreleased
+
+The [audit](AUDIT.md) maps shipped claims to implementations and evidence. [Benchmarks](BENCHMARKS.md) compare the two local release builds. The review covers live input, PID identity, missing counters, file event loss, snapshot costs, privacy and shared exit accounting.
+
+macOS arm64 and Linux arm64 have runtime coverage. Windows console input now has an implementation but still requires a native run. Hosted CI was not triggered. The earlier sections describe their respective versions.
+
 ## 0.6.0 — implemented locally, unreleased
 
 Live TUI dashboards (`--live`) and independent read-only observer sessions (`--watch [--pid PID] [--files | --root DIR]`) are available. The zero-dependency alternate-screen renderer in `whatdid-report::live` displays live CPU, memory and I/O charts, a dynamic hierarchical process tree and bounded file events with `Overview`, `Processes` and `Files` tabs, pause, scrolling, ASCII fallback and `NO_COLOR` support.

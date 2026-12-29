@@ -29,6 +29,12 @@ On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group
 
 ## Live TUI and observer sessions
 
+In 0.6.1, use standard command mode for interactive programs that read from the same terminal. Live keys and a child reading the controlling terminal can compete for input. Piped child stdin stays separate. If the controlling terminal cannot be opened, live display can still run without keyboard controls. Windows console keys require native validation. In live command mode pause freezes the display while measurement continues. Detach restores the terminal and waits for the child.
+
+Watch mode accepts metadata events only. PID zero, inaccessible or already exited targets, and `--watch` with `--hash` or `--diff` return 2. The observer ends when it detects target exit, loss of access or a changed root birth token. Its exit code describes the observer. Target exit status and final CPU times are unavailable. Peak RSS is the highest sampled root value. Resource I/O is relative to the initial reading, with unknown baselines left null. Process span counters can include work before attachment. The first transfer rate uses elapsed session time, including setup.
+
+Event totals and changes describe the most recent 512 events. `files.dropped_events` counts earlier discarded events, independently of scan errors. A rename appears as a deletion and an addition when both paths are in scope. A poll can miss intermediate changes. A watch session has no guaranteed final scan at target exit.
+
 Use `--live` to display an alternate-screen live dashboard while a command runs. It conflicts with `--json` and `--low-overhead`. If stderr is not a terminal, `whatdid` prints a short notice and runs the command with the standard summary.
 
 ```sh

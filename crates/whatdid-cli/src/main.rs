@@ -28,10 +28,10 @@ struct Args {
     #[arg(long, conflicts_with_all = ["json", "low_overhead", "watch"])]
     live: bool,
     /// Run an independent observer session without launching a command
-    #[arg(long, conflicts_with_all = ["low_overhead", "command"])]
+    #[arg(long, conflicts_with_all = ["low_overhead", "command", "hash", "diff"])]
     watch: bool,
     /// Observe an existing process ID read-only (requires --watch)
-    #[arg(long, value_name = "PID", requires = "watch")]
+    #[arg(long, value_name = "PID", requires = "watch", value_parser = clap::value_parser!(u32).range(1..))]
     pid: Option<u32>,
     /// Skip periodic sampling and I/O probes, keeping final OS accounting
     #[arg(long)]
@@ -115,7 +115,7 @@ fn execute(args: Args) -> anyhow::Result<i32> {
         || args.no_gitignore
         || !args.exclude.is_empty();
     let root_path = args.root.as_deref().unwrap_or(Path::new("."));
-    let mut report = if args.watch {
+    let report = if args.watch {
         if args.pid.is_none() && !observe {
             let _ = writeln!(
                 io::stderr(),
@@ -154,42 +154,34 @@ fn execute(args: Args) -> anyhow::Result<i32> {
             None
         };
         whatdid_platform::install_handlers()?;
-        let mut r = if args.live {
+        let result = if args.live {
             let watch_root =
                 observe.then_some((root_path, args.exclude.as_slice(), !args.no_gitignore));
-            match live::run_live_command(
+            live::run_live_command(
                 &args.command[0],
                 &args.command[1..],
                 args.processes || args.all,
                 watch_root,
                 args.ascii,
-            ) {
-                Ok(r) => r,
-                Err(e @ Error::Spawn(_)) => {
-                    let missing =
-                        matches!(&e, Error::Spawn(err) if err.kind() == io::ErrorKind::NotFound);
-                    let _ = writeln!(io::stderr(), "whatdid: {e}");
-                    return Ok(if missing { 127 } else { 126 });
-                }
-                Err(e) => return Err(e.into()),
-            }
+            )
         } else {
-            match whatdid_runner::run(
+            whatdid_runner::run(
                 &args.command[0],
                 &args.command[1..],
                 args.json,
                 args.low_overhead,
                 args.processes || args.all,
-            ) {
-                Ok(r) => r,
-                Err(e @ Error::Spawn(_)) => {
-                    let missing =
-                        matches!(&e, Error::Spawn(err) if err.kind() == io::ErrorKind::NotFound);
-                    let _ = writeln!(io::stderr(), "whatdid: {e}");
-                    return Ok(if missing { 127 } else { 126 });
-                }
-                Err(e) => return Err(e.into()),
+            )
+        };
+        let mut r = match result {
+            Ok(r) => r,
+            Err(e @ Error::Spawn(_)) => {
+                let missing =
+                    matches!(&e, Error::Spawn(err) if err.kind() == io::ErrorKind::NotFound);
+                let _ = writeln!(io::stderr(), "whatdid: {e}");
+                return Ok(if missing { 127 } else { 126 });
             }
+            Err(e) => return Err(e.into()),
         };
         if let Some(scan) = observation {
             whatdid_platform::start_post_run();
@@ -197,7 +189,6 @@ fn execute(args: Args) -> anyhow::Result<i32> {
         }
         r
     };
-    let _ = &mut report;
     let saved = if let Some(path) = &args.html {
         match save_html(path, |out| whatdid_report::html::write(out, &report)) {
             Ok(()) => Some(path),

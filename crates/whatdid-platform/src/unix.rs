@@ -229,9 +229,15 @@ impl RawTerminal {
     /// when it is a terminal) so live UI key handling never steals a child pipe.
     pub fn enter() -> io::Result<Option<Self>> {
         let mut owned = false;
-        let path = CString::new("/dev/tty").expect("static path has no NUL");
-        // SAFETY: opening /dev/tty with O_RDONLY | O_CLOEXEC has no side effects on child pipes.
-        let fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
+        let path = c"/dev/tty";
+        // SAFETY: the path is NUL terminated. A separate nonblocking open
+        // cannot change the child's descriptor flags, even if it resets termios.
+        let fd = unsafe {
+            libc::open(
+                path.as_ptr(),
+                libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NONBLOCK,
+            )
+        };
         let fd = if fd >= 0 {
             owned = true;
             fd
@@ -274,21 +280,13 @@ impl RawTerminal {
     }
 
     pub fn poll_key(&self, timeout: std::time::Duration) -> Option<crate::Key> {
-        let mut pfd = libc::pollfd {
-            fd: self.fd,
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        let ms = timeout.as_millis().min(i32::MAX as u128) as i32;
-        // SAFETY: pfd points to a valid single pollfd entry.
-        let ready = unsafe { libc::poll(&mut pfd, 1, ms) };
-        if ready <= 0 || (pfd.revents & libc::POLLIN) == 0 {
-            return None;
-        }
+        // VMIN and VTIME are both zero, so a read returns immediately.
+        // Darwin can report /dev/tty ready continuously with no bytes.
         let mut buf = [0u8; 8];
-        // SAFETY: buf is writable and self.fd is a valid open tty.
+        // SAFETY: buf is writable and self.fd remains open for this read.
         let n = unsafe { libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len()) };
         if n <= 0 {
+            std::thread::sleep(timeout);
             return None;
         }
         decode_key(&buf[..n as usize])
@@ -307,20 +305,7 @@ impl Drop for RawTerminal {
     }
 }
 
-fn decode_key(bytes: &[u8]) -> Option<crate::Key> {
-    match bytes {
-        [b'q'] | [b'Q'] => Some(crate::Key::Quit),
-        [3] => Some(crate::Key::Interrupt),
-        [b' '] | [b'p'] | [b'P'] => Some(crate::Key::Pause),
-        [b'\t'] => Some(crate::Key::NextTab),
-        [b'1'] => Some(crate::Key::Tab(0)),
-        [b'2'] => Some(crate::Key::Tab(1)),
-        [b'3'] => Some(crate::Key::Tab(2)),
-        [b'k'] | [b'K'] | [0x1b, b'[', b'A'] => Some(crate::Key::Up),
-        [b'j'] | [b'J'] | [0x1b, b'[', b'B'] => Some(crate::Key::Down),
-        _ => None,
-    }
-}
+use crate::decode_key;
 
 #[cfg(test)]
 mod tests {

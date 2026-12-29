@@ -118,6 +118,9 @@ pub(super) fn files(out: &mut dyn Write, files: &FileImpact) -> io::Result<()> {
         files.exclusions,
         if files.gitignore { "on" } else { "off" }
     )?;
+    if let Some(n @ 1..) = files.dropped_events {
+        write!(out, r#"<p class="warning">{n} earlier events omitted</p>"#)?;
+    }
     if files.scan_errors > 0 {
         write!(
             out,

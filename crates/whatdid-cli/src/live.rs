@@ -138,6 +138,8 @@ pub fn run_live_command(
         return whatdid_runner::run(program, args, false, false, processes);
     }
 
+    let mut stream = watch_root
+        .and_then(|(root, exclude, gitignore)| EventStream::start(root, exclude, gitignore).ok());
     let start = Instant::now();
     let child = whatdid_platform::spawn(program, args, false).map_err(Error::Spawn)?;
     let target_label = Path::new(program)
@@ -146,11 +148,9 @@ pub fn run_live_command(
         .to_string_lossy()
         .into_owned();
     let root_label = watch_root.map(|(root, _, _)| root.to_string_lossy().into_owned());
-    let mut stream = watch_root
-        .and_then(|(root, exclude, gitignore)| EventStream::start(root, exclude, gitignore).ok());
     let shared = Arc::new(Mutex::new(SharedState::default()));
     let done = Arc::new(AtomicBool::new(false));
-    let raw = RawTerminal::enter().ok().flatten();
+    let mut raw = RawTerminal::enter().ok().flatten();
     let mut screen = Some(AltScreen::enter());
 
     let mut tracker =
@@ -182,18 +182,7 @@ pub fn run_live_command(
                             st.resources.read_bytes = history.resources.read_bytes;
                             st.resources.write_bytes = history.resources.write_bytes;
                             st.resources.io_elapsed_ns = history.resources.io_elapsed_ns;
-                            st.resources.samples = history
-                                .resources
-                                .samples
-                                .iter()
-                                .map(|s| whatdid_core::Sample {
-                                    elapsed_ns: s.elapsed_ns,
-                                    cpu_percent: s.cpu_percent,
-                                    rss_bytes: s.rss_bytes,
-                                    read_bytes: s.read_bytes,
-                                    write_bytes: s.write_bytes,
-                                })
-                                .collect();
+                            st.resources.samples.clone_from(&history.resources.samples);
                         }
                         resources_due = now + whatdid_monitor::interval(at);
                     }
@@ -242,7 +231,6 @@ pub fn run_live_command(
                 .ok()
         });
 
-        let shared_wait = Arc::clone(&shared);
         let done_wait = Arc::clone(&done);
         let waiter = std::thread::Builder::new()
             .name("live-wait".into())
@@ -250,25 +238,37 @@ pub fn run_live_command(
                 let ok = whatdid_platform::wait_for_exit(target);
                 let elapsed = ok.then(|| start.elapsed().as_nanos());
                 done_wait.store(true, Ordering::Relaxed);
-                let _ = shared_wait;
                 elapsed
             })
             .ok();
 
-        let mut detached = false;
+        // If a waiter thread cannot start, wait synchronously and stop both workers.
+        let fallback = if waiter.is_none() {
+            let elapsed =
+                whatdid_platform::wait_for_exit(target).then(|| start.elapsed().as_nanos());
+            done.store(true, Ordering::Relaxed);
+            elapsed
+        } else {
+            None
+        };
         while !done.load(Ordering::Relaxed) {
-            if !detached {
-                if let Some(r) = &raw
-                    && let Some(key) = r.poll_key(Duration::from_millis(80))
-                {
-                    if apply_key(&mut view, key) {
-                        detached = true;
+            if screen.is_some() {
+                let was_paused = view.paused;
+                if let Some(r) = &raw {
+                    if let Some(key) = r.poll_key(Duration::from_millis(80))
+                        && apply_key(&mut view, key)
+                    {
                         screen.take();
+                        raw.take();
+                        continue;
                     }
                 } else {
                     std::thread::sleep(Duration::from_millis(80));
                 }
-                if !detached && let Ok(st) = shared.lock() {
+                if was_paused && view.paused {
+                    continue;
+                }
+                if let Ok(st) = shared.lock() {
                     let (w, h) = term_dims();
                     let snap = LiveSnapshot {
                         mode_label: "command",
@@ -285,6 +285,7 @@ pub fn run_live_command(
                         file_watch_root: root_label.as_deref(),
                     };
                     let frame = whatdid_report::live::render_frame(&snap, &view, w, h);
+                    drop(st);
                     if let Some(scr) = &screen {
                         scr.draw(&frame);
                     }
@@ -294,7 +295,7 @@ pub fn run_live_command(
             }
         }
 
-        let elapsed = waiter.and_then(|w| w.join().ok().flatten());
+        let elapsed = waiter.and_then(|w| w.join().ok().flatten()).or(fallback);
         if let Some(fw) = fs_worker {
             let _ = fw.join();
         }
@@ -305,34 +306,7 @@ pub fn run_live_command(
     drop(screen);
     drop(raw);
 
-    let mut monitor = monitor;
-    let mut final_root = whatdid_core::Counters::default();
-    if let Some(ns) = elapsed_ns {
-        monitor.resources.samples.retain(|p| p.elapsed_ns <= ns);
-        if let Some(at) = monitor.resources.io_elapsed_ns.as_mut() {
-            *at = (*at).min(ns);
-        }
-        monitor.resources.io_source = Some(whatdid_platform::IO_SOURCE);
-        final_root = whatdid_platform::sample(&child);
-        monitor.record_io(ns, final_root);
-    }
-    let (exit_code, signal, usage) = whatdid_platform::wait(child).map_err(Error::Wait)?;
-    let final_elapsed = elapsed_ns.unwrap_or_else(|| start.elapsed().as_nanos());
-    let cpu = usage
-        .user_cpu_ns
-        .zip(usage.system_cpu_ns)
-        .and_then(|(a, b)| a.checked_add(b));
-    monitor.resources.average_cpu_percent = whatdid_monitor::percent(cpu, final_elapsed);
-
-    Ok(Report {
-        exit_code,
-        signal,
-        elapsed_ns: final_elapsed,
-        usage,
-        resources: monitor.resources,
-        files: None,
-        processes: tracker.map(|t| t.finish(final_elapsed, final_root, !cfg!(target_os = "linux"))),
-    })
+    whatdid_runner::finish(child, start, elapsed_ns, monitor, tracker, false)
 }
 
 /// Run an independent observer session (read-only PID attachment and/or file events).
@@ -346,28 +320,48 @@ pub fn run_watch_session(
     let (tty, mut view) = default_view(ascii_flag);
     let interactive = tty && !json_mode;
 
-    let target_label = match (pid, watch_root) {
-        (Some(p), _) => whatdid_platform::process_name(p)
-            .map_or_else(|| format!("pid {p}"), |name| format!("{name} [{p}]")),
+    // Pin the root identity before any potentially expensive directory scan.
+    let initial = pid.map(whatdid_platform::processes_by_pid);
+    let root = initial.as_ref().and_then(|scan| scan.readings.first());
+    if let Some(p) = pid {
+        anyhow::ensure!(
+            root.is_some_and(|r| r.pid == p) && whatdid_platform::process_alive(p),
+            "PID {p} is unavailable or has exited"
+        );
+    }
+    let birth = root.map(|r| r.birth);
+    let target_label = match (root, watch_root) {
+        (Some(r), _) => format!("{} [{}]", r.name, r.pid),
         (None, Some((root, _, _))) => root.to_string_lossy().into_owned(),
         (None, None) => "observer".into(),
     };
     let root_label = watch_root.map(|(root, _, _)| root.to_string_lossy().into_owned());
     let mut stream = if let Some((root, exclude, gitignore)) = watch_root {
-        Some(EventStream::start(root, exclude, gitignore)?)
+        Some(EventStream::start_interruptible(
+            root,
+            exclude,
+            gitignore,
+            whatdid_platform::cancelled,
+        )?)
     } else {
         None
     };
-    let mut tracker = pid.map(|p| {
-        let name = whatdid_platform::process_name(p).unwrap_or_else(|| format!("pid-{p}"));
-        Tracker::new(p, name)
-    });
     let mut monitor = Monitor::default();
-    let mut peak_rss_bytes: Option<u64> = None;
-    let mut seeded = false;
+    let mut peak_rss_bytes = root.and_then(|r| r.counters.rss_bytes);
+    let mut tracker = root.map(|r| {
+        monitor.seed(0, r.counters);
+        monitor.resources.io_source = Some(whatdid_platform::IO_SOURCE);
+        Tracker::new(r.pid, r.name.clone())
+    });
+    if let (Some(t), Some(scan)) = (&mut tracker, initial) {
+        t.record(0, scan);
+    }
     let mut events = EventLog::default();
-    let mut resources_due = Instant::now();
-    let mut tree_due = Instant::now();
+    if let Some(s) = &stream {
+        events.scan_errors = s.scan_errors;
+    }
+    let mut resources_due = start + whatdid_monitor::interval(Duration::ZERO);
+    let mut tree_due = start + whatdid_process::interval(Duration::ZERO);
     let mut fs_due = Instant::now();
 
     let raw = if interactive {
@@ -391,23 +385,21 @@ pub fn run_watch_session(
             if !whatdid_platform::process_alive(p) {
                 break;
             }
-            if !view.paused && now >= resources_due {
-                let c = whatdid_platform::sample_pid(p);
-                peak_rss_bytes = peak_rss_bytes.max(c.rss_bytes);
-                if !seeded {
-                    monitor.seed(at.as_nanos(), c);
-                    seeded = true;
-                } else {
-                    monitor.record(at.as_nanos(), c);
-                }
-                monitor.resources.io_source = Some(whatdid_platform::IO_SOURCE);
-                resources_due = now + whatdid_monitor::interval(at);
-            }
             if let Some(t) = tracker.as_mut()
                 && !view.paused
-                && now >= tree_due
+                && (now >= tree_due || now >= resources_due)
             {
                 let scan = whatdid_platform::processes_by_pid(p);
+                if let Some(r) = scan.readings.first() {
+                    if r.pid != p || Some(r.birth) != birth {
+                        break;
+                    }
+                    if now >= resources_due {
+                        peak_rss_bytes = peak_rss_bytes.max(r.counters.rss_bytes);
+                        monitor.record(at.as_nanos(), r.counters);
+                        resources_due = now + whatdid_monitor::interval(at);
+                    }
+                }
                 t.record(at.as_nanos(), scan);
                 tree_due = now + whatdid_process::interval(at);
             }
@@ -466,7 +458,7 @@ pub fn run_watch_session(
         let mut deleted = 0usize;
         let mut delta_bytes = 0i128;
         let mut changes = Vec::with_capacity(events.events.len());
-        for e in &events.events {
+        for e in events.events {
             let kind = match e.kind {
                 FileEventKind::Created => {
                     added += 1;
@@ -483,10 +475,15 @@ pub fn run_watch_session(
             };
             delta_bytes += e.delta_bytes;
             changes.push(FileChange {
-                path: e.path.clone(),
-                path_bytes_hex: None,
+                path: e.path,
+                path_bytes_hex: e.path_bytes_hex,
                 kind,
-                before_bytes: None,
+                before_bytes: match e.kind {
+                    FileEventKind::Created => None,
+                    _ => {
+                        u64::try_from(i128::from(e.bytes.unwrap_or_default()) - e.delta_bytes).ok()
+                    }
+                },
                 after_bytes: e.bytes,
                 delta_bytes: e.delta_bytes,
                 before_hash: None,
@@ -505,10 +502,11 @@ pub fn run_watch_session(
             deleted,
             delta_bytes,
             scan_errors: events.scan_errors,
+            dropped_events: Some(events.dropped),
             changes,
         }
     });
-    let final_root = pid.map(whatdid_platform::sample_pid).unwrap_or_default();
+    let final_root = whatdid_core::Counters::default();
     let processes = tracker.map(|t| t.finish(elapsed_ns, final_root, !cfg!(target_os = "linux")));
     let usage = Usage {
         user_cpu_ns: None,

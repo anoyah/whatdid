@@ -104,6 +104,21 @@ pub enum Key {
     Down,
 }
 
+fn decode_key(bytes: &[u8]) -> Option<crate::Key> {
+    match bytes {
+        [b'q'] | [b'Q'] => Some(crate::Key::Quit),
+        [3] => Some(crate::Key::Interrupt),
+        [b' '] | [b'p'] | [b'P'] => Some(crate::Key::Pause),
+        [b'\t'] => Some(crate::Key::NextTab),
+        [b'1'] => Some(crate::Key::Tab(0)),
+        [b'2'] => Some(crate::Key::Tab(1)),
+        [b'3'] => Some(crate::Key::Tab(2)),
+        [b'k'] | [b'K'] | [0x1b, b'[', b'A'] => Some(crate::Key::Up),
+        [b'j'] | [b'J'] | [0x1b, b'[', b'B'] => Some(crate::Key::Down),
+        _ => None,
+    }
+}
+
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]

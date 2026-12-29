@@ -20,6 +20,17 @@ fn live_conflicts_with_json_and_low_overhead() {
 }
 
 #[test]
+fn watch_rejects_invalid_pid_and_unsupported_modes() {
+    for args in [
+        ["--watch", "--pid", "0"],
+        ["--watch", "--files", "--hash"],
+        ["--watch", "--files", "--diff"],
+    ] {
+        assert_eq!(bin().args(args).output().unwrap().status.code(), Some(2));
+    }
+}
+
+#[test]
 fn watch_requires_target_and_rejects_command() {
     let empty = bin().args(["--watch"]).output().unwrap();
     assert_eq!(empty.status.code(), Some(2));
@@ -48,6 +59,18 @@ fn live_non_tty_falls_back_cleanly() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("requires a terminal"), "{stderr}");
     assert!(stderr.contains("exit 7"), "{stderr}");
+}
+
+#[cfg(unix)]
+#[test]
+fn watch_unavailable_pid_does_not_invent_a_timeline() {
+    let out = bin()
+        .args(["--watch", "--json", "--pid", "2147483647"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unavailable"));
 }
 
 #[cfg(unix)]
@@ -103,6 +126,7 @@ fn watch_pid_with_files_saves_html_report() {
     assert_eq!(out.status.code(), Some(0));
     let val: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(val["files"]["mode"], "events");
+    assert_eq!(val["files"]["dropped_events"], 0);
     let html = std::fs::read_to_string(&html_path).unwrap();
     assert!(html.contains("<!doctype html>") || html.contains("<!DOCTYPE html>"));
     assert!(!html.contains("<script"));

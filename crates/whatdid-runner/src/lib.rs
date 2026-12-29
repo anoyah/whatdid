@@ -91,6 +91,19 @@ pub fn run(
             elapsed
         })
     };
+    finish(child, start, observed, monitor, tracker, low_overhead)
+}
+
+/// Consume the owned child after joining all workers. Sample before the
+/// final reap so the kernel cannot reuse its PID during accounting.
+pub fn finish(
+    child: whatdid_platform::Child,
+    start: Instant,
+    observed: Option<u128>,
+    mut monitor: Monitor,
+    tracker: Option<Tracker>,
+    low_overhead: bool,
+) -> Result<Report, Error> {
     let mut final_root = whatdid_core::Counters::default();
     if !low_overhead && let Some(elapsed_ns) = observed {
         monitor

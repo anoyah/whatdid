@@ -44,6 +44,8 @@ whatdid --watch --root ./src
 whatdid --watch --pid 12345 --root ./src --html session.html
 ```
 
+Use standard mode for commands that need the same terminal for input. Watch sessions retain up to 512 metadata events. See the [v0.6.1 audit](docs/AUDIT.md) for platform coverage and measurement limits.
+
 `--live` opens an alternate-screen dashboard with live CPU, RSS and I/O sparklines, a dynamic process tree and recent file events (`1-3`/`Tab` switch views, `Space`/`p` pause, `j`/`k` scroll, `q` detach). `--watch` observes an existing PID and/or directory read-only without launching or terminating any process. See [live and observer semantics](docs/CLI.md#live-tui-and-observer-sessions).
 
 ## Standalone HTML reports

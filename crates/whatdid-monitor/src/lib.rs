@@ -21,6 +21,7 @@ pub fn percent(cpu: Option<u64>, wall: u128) -> Option<f64> {
 pub struct Monitor {
     pub resources: Resources,
     previous: Option<(u128, u64)>,
+    attachment: Option<Counters>,
     stride: usize,
     skipped: usize,
 }
@@ -28,10 +29,8 @@ pub struct Monitor {
 impl Monitor {
     /// Seed cumulative counters for an already-running process before recording deltas.
     pub fn seed(&mut self, at: u128, c: Counters) {
-        self.record_io(at, c);
-        if let Some(v) = c.cpu_ns {
-            self.previous = Some((at, v));
-        }
+        self.attachment = Some(c);
+        self.previous = c.cpu_ns.map(|v| (at, v));
     }
 
     pub fn record_io(&mut self, at: u128, c: Counters) {
@@ -41,7 +40,14 @@ impl Monitor {
             self.resources.write_bytes = c.write_bytes;
         }
     }
-    pub fn record(&mut self, at: u128, c: Counters) {
+    pub fn record(&mut self, at: u128, mut c: Counters) {
+        if let Some(base) = self.attachment {
+            let delta = |value: Option<u64>, initial| {
+                value.zip(initial).and_then(|(v, b)| v.checked_sub(b))
+            };
+            c.read_bytes = delta(c.read_bytes, base.read_bytes);
+            c.write_bytes = delta(c.write_bytes, base.write_bytes);
+        }
         self.record_io(at, c);
         self.skipped += 1;
         if self.skipped < self.stride {
@@ -59,11 +65,15 @@ impl Monitor {
             });
             self.stride = self.stride.max(1).saturating_mul(2);
         }
-        let (last_at, last_cpu) = self.previous.unwrap_or((0, 0));
-        let cpu_percent = percent(
-            c.cpu_ns.and_then(|v| v.checked_sub(last_cpu)),
-            at.saturating_sub(last_at),
-        );
+        let baseline = self
+            .previous
+            .or_else(|| self.attachment.is_none().then_some((0, 0)));
+        let cpu_percent = baseline.and_then(|(last_at, last_cpu)| {
+            percent(
+                c.cpu_ns.and_then(|v| v.checked_sub(last_cpu)),
+                at.saturating_sub(last_at),
+            )
+        });
         if let Some(v) = c.cpu_ns {
             self.previous = Some((at, v));
         }
@@ -156,6 +166,42 @@ mod tests {
         );
         assert_eq!(m.resources.samples.len(), 1);
         assert_eq!(m.resources.samples[0].cpu_percent, Some(50.0));
+    }
+
+    #[test]
+    fn attachment_excludes_prior_io_and_unknown_cpu() {
+        let mut m = Monitor::default();
+        m.seed(
+            0,
+            Counters {
+                read_bytes: Some(100),
+                ..Default::default()
+            },
+        );
+        m.record(
+            100,
+            Counters {
+                cpu_ns: Some(900),
+                read_bytes: Some(105),
+                write_bytes: Some(22),
+                ..Default::default()
+            },
+        );
+        let p = &m.resources.samples[0];
+        assert_eq!(
+            (p.cpu_percent, p.read_bytes, p.write_bytes),
+            (None, Some(5), None)
+        );
+        m.record(
+            200,
+            Counters {
+                cpu_ns: Some(920),
+                read_bytes: Some(1),
+                ..Default::default()
+            },
+        );
+        assert_eq!(m.resources.samples[1].read_bytes, None);
+        assert_eq!(m.resources.samples[1].cpu_percent, Some(20.));
     }
 
     #[test]

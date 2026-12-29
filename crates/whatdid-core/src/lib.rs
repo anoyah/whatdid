@@ -8,7 +8,7 @@ pub struct Counters {
     pub write_bytes: Option<u64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Clone, Copy)]
 pub struct Sample {
     pub elapsed_ns: u128,
     pub cpu_percent: Option<f64>,
@@ -134,6 +134,8 @@ pub struct FileImpact {
     pub deleted: usize,
     pub delta_bytes: i128,
     pub scan_errors: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dropped_events: Option<usize>,
     pub changes: Vec<FileChange>,
 }
 
@@ -149,6 +151,7 @@ pub enum FileEventKind {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FileEvent {
+    pub path_bytes_hex: Option<String>,
     pub elapsed_ns: u128,
     pub path: String,
     pub kind: FileEventKind,

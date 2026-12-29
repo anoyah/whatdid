@@ -1,5 +1,9 @@
 # Architecture
 
+In 0.6.1 both command paths join workers before passing the owned child to `whatdid_runner::finish` for the last probe and reap. Watch mode uses the root reading from the same process scan as the tree and checks its birth token against the attachment scan. Windows reads key records from a separately owned console input handle. Unix reads noncanonical input without waiting for a line and sleeps on empty reads. Rendering releases the state lock before writing to stderr.
+
+Snapshots compare native strings assembled from directory entry names. Only diff capture sorts each directory before reading, because traversal order determines which text fits the budget. Both event polling and command snapshots construct the same scope. Event retention bounds the final log, not the transient scan or detected batch.
+
 Resource Analysis, Filesystem Impact and Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History and comparisons follow in v0.7.
 
 ## Live TUI and observer sessions

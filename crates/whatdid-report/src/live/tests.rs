@@ -79,6 +79,7 @@ fn sample_data() -> (Resources, Timeline, Vec<FileEvent>) {
         FileEvent {
             elapsed_ns: 1_200_000_000,
             path: "src/main.rs".into(),
+            path_bytes_hex: None,
             kind: FileEventKind::Modified,
             bytes: Some(1024),
             delta_bytes: 64,
@@ -86,6 +87,7 @@ fn sample_data() -> (Resources, Timeline, Vec<FileEvent>) {
         FileEvent {
             elapsed_ns: 2_400_000_000,
             path: "target/debug/app".into(),
+            path_bytes_hex: None,
             kind: FileEventKind::Created,
             bytes: Some(2048),
             delta_bytes: 2048,
