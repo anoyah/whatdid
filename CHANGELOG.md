@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 — Unreleased
+
+- Add `whatdid-history` with opt-in local SQLite storage (`--record`, `--tag NAME`, `--private`, `--history-db PATH` / `WHATDID_HISTORY_DB`). Zero side effects when `--record` is omitted.
+- Strictly preserve privacy: never store command arguments, environment variables, working directory paths, file paths, hashes or text diffs. Store only executable basename (omitted with `--private`), optional user tag, exit status, resource counters and aggregate file/process counts. Enforce owner-only permissions (`0700`/`0600`) on Unix and `PRAGMA secure_delete = ON`.
+- Add history queries (`--history`, `--history-show ID`, `--program`, `--tag`, `--status ok|fail`, `--since SPEC`, `--limit N`), side-by-side performance comparisons (`--compare BASE..TARGET`, `prev..latest`, or `ID`), trend summaries with sparklines and min/median/mean/max/delta (`--trends`), and database metadata (`--history-stats`).
+- Add retention and deletion controls (`--prune --keep-days DAYS --keep-last N`, `--delete ID`, `--clear-history --yes`), plus optional auto-pruning when combined with `--record`.
+- Support both width-adaptive terminal tables/sparklines (Unicode, ASCII, `NO_COLOR`) and machine-readable `--json` output across all history commands.
+- Add portable history types to `whatdid-core` and terminal/JSON formatters to `whatdid-report::history`.
+
 ## 0.6.1 — Unreleased
 
 - Store command metadata in a compact path buffer and compare during the second traversal. Build a lookup index only if traversal order diverges. Skip option parsing for unambiguous command-only invocations.

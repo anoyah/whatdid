@@ -1,5 +1,16 @@
 # Status
 
+## 0.7.0 — implemented locally, unreleased
+
+Opt-in local SQLite history (`whatdid-history`), queries, performance comparisons, trend reports, retention pruning and privacy controls are available. Default invocations remain completely side-effect free and do not create or touch a history database unless `--record` (or a history query flag) is passed.
+
+### Current validation
+
+- Apple Silicon macOS passed `cargo fmt --all -- --check`, strict workspace Clippy (`-D warnings`) and all 98 workspace tests across 23 suites (including new unit tests in `whatdid-history` and `whatdid-report::history`, plus end-to-end CLI integration tests in `crates/whatdid-cli/tests/history.rs`).
+- Verified raw SQLite database bytes contain neither secret command arguments nor secret environment variables, `--private` omits the executable basename, Unix database files are created with `0600` permissions, and `PRAGMA secure_delete = ON` is active.
+- Smoke-tested `--record`, `--history`, `--history-show`, `--compare`, `--trends` and `--history-stats` visually at 80 columns and refined column widths and percentage-point (`pp`) delta formatting.
+- Linux x86_64 and native Windows runtime checks remain pending. Hosted CI was not triggered.
+
 ## 0.6.1 — local quality review, unreleased
 
 After the initial review, the command metadata path met the decimal 10 MB target on macOS arm64 for 100,000 short filenames. Maximum total RSS across ten measurements was 6,832,128 bytes unchanged and 9,125,888 bytes with 10,000 modifications. This result is specific to the [measured fixture](BENCHMARKS.md#metadata-scan-results).
@@ -87,4 +98,4 @@ Live TUI, history, AI session analysis, benchmarks and distribution remain on th
 
 Run Linux x86_64 and native Windows smoke tests, including early pipe closure, console interrupts and `--html` no-clobber persistence. Measure wrapper-only RSS and sustained overhead before making performance claims.
 
-The next milestone is v0.7.0 SQLite history, queries, performance comparisons, trends, retention and privacy.
+The next milestone is v0.8.0 AI session file summaries, line changes, language breakdown, Git analysis, read-only MCP and Codex/Claude Code examples.

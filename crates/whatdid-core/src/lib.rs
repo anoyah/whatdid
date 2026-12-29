@@ -1,3 +1,5 @@
+pub mod history;
+
 use serde::Serialize;
 
 #[derive(Default, Debug, Clone, Copy)]

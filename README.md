@@ -35,6 +35,18 @@ whatdid --all --diff --html report.html -- cargo test
 
 By default the summary goes to stderr so stdout remains pipeable. JSON reserves stdout and directs both child streams to stderr. The child keeps its exit code. Arguments and environment are omitted from reports. Child output may still contain secrets.
 
+## Local history, comparisons and trends
+
+```sh
+whatdid --record --tag ci -- cargo build
+whatdid --history --program cargo
+whatdid --compare prev..latest --program cargo
+whatdid --trends --tag ci --since 7d
+whatdid --prune --keep-days 30
+```
+
+Recording is strictly opt-in and uses a local SQLite database with owner-only permissions on Unix (`0600`) and `secure_delete = ON`. Arguments, environment variables, working directories, file paths, hashes and diffs are never stored; pass `--private` to omit the executable basename as well. See [history semantics](docs/CLI.md#history-comparisons-and-trends).
+
 ## Live TUI and observer sessions
 
 ```sh

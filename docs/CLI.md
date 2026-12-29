@@ -27,6 +27,43 @@ Wall time includes process launch and waiting. User and System are CPU durations
 
 On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
 
+## History, comparisons and trends
+
+History storage is strictly opt-in. Normal `whatdid` runs do not create or modify any database file unless `--record` is specified.
+
+```sh
+# Record summary metrics (no args, env, file paths or diffs stored)
+whatdid --record -- cargo build
+whatdid --record --tag release -- cargo build --release
+whatdid --record --private -- my-tool
+
+# Query and inspect
+whatdid --history
+whatdid --history --program cargo --tag release --status ok --since 7d --limit 10
+whatdid --history-show 42
+whatdid --history --json
+
+# Compare and analyze trends
+whatdid --compare 10..15
+whatdid --compare prev..latest --program cargo
+whatdid --trends --program cargo --since 30d
+
+# Retention and privacy management
+whatdid --history-stats
+whatdid --prune --keep-days 30
+whatdid --prune --keep-last 100
+whatdid --delete 42
+whatdid --clear-history --yes
+```
+
+Override the default database path with `--history-db PATH` or `WHATDID_HISTORY_DB`. Default locations are:
+
+- macOS: `~/Library/Application Support/whatdid/history.db`
+- Linux: `$XDG_DATA_HOME/whatdid/history.db` or `~/.local/share/whatdid/history.db`
+- Windows: `%LOCALAPPDATA%\whatdid\history.db`
+
+For privacy, SQLite stores only the executable basename (omitted with `--private`), an optional user-supplied `--tag`, exit status, resource counters and aggregate file/process counts. Command arguments, environment variables, working directories, file paths, hashes and text diffs are never persisted. On Unix, newly created database directories use mode `0700` and database files use `0600`, with `PRAGMA secure_delete = ON` enabled.
+
 ## Live TUI and observer sessions
 
 In 0.6.1, use standard command mode for interactive programs that read from the same terminal. Live keys and a child reading the controlling terminal can compete for input. Piped child stdin stays separate. If the controlling terminal cannot be opened, live display can still run without keyboard controls. Windows console keys require native validation. In live command mode pause freezes the display while measurement continues. Detach restores the terminal and waits for the child.

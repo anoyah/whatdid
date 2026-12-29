@@ -11,7 +11,7 @@ Resource Analysis explains cost. Filesystem Impact shows changes. Execution Time
 - [x] v0.5.0 — Standalone offline HTML reports with resource charts, file changes and a process timeline
 - [x] v0.6.0 — Live CPU, memory and I/O charts, dynamic tree, file events and independent observer sessions
 - [x] v0.6.1 — Audit v0.1–0.6, harden observer accounting and terminal handling, measure release overhead and large snapshots
-- [ ] v0.7.0 — SQLite history, queries, performance comparisons, trends, retention and privacy
+- [x] v0.7.0 — SQLite history, queries, performance comparisons, trends, retention and privacy
 - [ ] v0.8.0 — AI session file summaries, line changes, language breakdown, Git analysis, read-only MCP and Codex/Claude Code examples
 - [ ] v0.9.0 — Benchmark and distribution. Repeated runs, warmup, mean, median, standard deviation, P95/P99, regression checks, Markdown, JSON Schema, completions, Homebrew, crates.io, Scoop, GitHub Releases and platform binaries
 - [ ] v1.0.0 — Stable CLI and JSON, performance and platform validation, complete documentation, website and demos
@@ -29,6 +29,7 @@ Keep whatdid as the working name. Review naming and command and package conflict
 - [x] Run Linux ARM64 workspace tests in an offline container, including /proc parent discovery without task children files.
 - [x] Validate standalone offline HTML reports, resource SVG charts, process timeline lanes, CSS-only file filtering, CSP isolation and no-clobber file creation on Apple Silicon.
 - [x] Validate live TUI frame rendering, interactive tab/pause/scroll controls, bounded file event polling and independent read-only `--watch --pid` / `--root` observer sessions on Apple Silicon.
+- [x] Validate opt-in SQLite history recording, privacy isolation (no argv/env/paths stored), filtering, comparisons, trends, retention pruning and secure deletion on Apple Silicon.
 - [ ] Verify Linux x86_64 and native Windows behavior, including terminal interrupts and early pipe closure.
 - [x] Measure wrapper RSS at 30 seconds and one-minute idle overhead on Apple Silicon.
 - [x] Benchmark compact metadata snapshots at 100,000 files, including 10,000 modifications, and compare default and low-overhead startup.

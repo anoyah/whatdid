@@ -30,6 +30,18 @@ whatdid --all --diff --html report.html -- cargo test
 
 默认摘要写入 stderr，保留 stdout 管道和命令退出码。JSON 模式独占 stdout，子命令的两路输出都写入 stderr。报告不含命令参数和环境变量，子命令自身仍可能输出敏感信息。支持 NO_COLOR。缺失指标显示 N/A 或 null。
 
+## 本地历史、性能对比与趋势分析
+
+```sh
+whatdid --record --tag ci -- cargo build
+whatdid --history --program cargo
+whatdid --compare prev..latest --program cargo
+whatdid --trends --tag ci --since 7d
+whatdid --prune --keep-days 30
+```
+
+历史记录默认关闭，仅在传入 `--record` 时写入本地 SQLite 数据库（Unix 下自动设置 `0600` 权限并开启 `secure_delete = ON`）。数据库绝不保存命令参数、环境变量、工作目录、文件路径、哈希或差异内容；使用 `--private` 还可隐藏可执行文件名。详见[历史与对比说明](docs/CLI.md#history-comparisons-and-trends)。
+
 ## 实时 TUI 与独立观察会话
 
 ```sh

@@ -1,12 +1,29 @@
+mod history;
 mod live;
 
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 use std::{
     ffi::OsString,
     io::{self, IsTerminal, Write},
     path::{Path, PathBuf},
 };
+use whatdid_core::history::{RunSource, StatusFilter};
 use whatdid_runner::Error;
+
+#[derive(Clone, Copy, ValueEnum)]
+enum CliStatus {
+    Ok,
+    Fail,
+}
+
+impl From<CliStatus> for StatusFilter {
+    fn from(value: CliStatus) -> Self {
+        match value {
+            CliStatus::Ok => StatusFilter::Ok,
+            CliStatus::Fail => StatusFilter::Fail,
+        }
+    }
+}
 
 #[derive(Parser, Default)]
 #[command(
@@ -60,7 +77,72 @@ struct Args {
     /// Include bounded text patches, which may reveal secrets (implies --hash)
     #[arg(long)]
     diff: bool,
-    #[arg(required_unless_present="watch",trailing_var_arg=true,num_args=1..,value_name="COMMAND")]
+    /// Save summary metrics for this run to local SQLite history (never stores args or env)
+    #[arg(long)]
+    record: bool,
+    /// Optional label for --record, or filter when querying history
+    #[arg(long, value_name = "NAME")]
+    tag: Option<String>,
+    /// Omit the program basename when recording to history (requires --record)
+    #[arg(long, requires = "record")]
+    private: bool,
+    /// Override the SQLite history database path (or set WHATDID_HISTORY_DB)
+    #[arg(long, value_name = "PATH")]
+    history_db: Option<PathBuf>,
+    /// List recent runs recorded in SQLite history
+    #[arg(long, conflicts_with_all = ["command", "watch", "live", "record"])]
+    history: bool,
+    /// Show detailed metrics for a recorded run ID
+    #[arg(long, value_name = "ID", conflicts_with_all = ["command", "watch", "live", "record"])]
+    history_show: Option<i64>,
+    /// Compare two recorded runs (e.g. 10..15, prev..latest, or 10)
+    #[arg(long, value_name = "SPEC", conflicts_with_all = ["command", "watch", "live", "record"])]
+    compare: Option<String>,
+    /// Show performance trends across matching recorded runs
+    #[arg(long, conflicts_with_all = ["command", "watch", "live", "record"])]
+    trends: bool,
+    /// Show SQLite history database metadata and counts
+    #[arg(long, conflicts_with_all = ["command", "watch", "live", "record"])]
+    history_stats: bool,
+    /// Delete old history records using --keep-days and/or --keep-last
+    #[arg(long, conflicts_with_all = ["command", "watch", "live", "record"])]
+    prune: bool,
+    /// Delete one recorded run by ID
+    #[arg(long, value_name = "ID", conflicts_with_all = ["command", "watch", "live", "record"])]
+    delete: Option<i64>,
+    /// Delete all recorded history (requires --yes)
+    #[arg(long, conflicts_with_all = ["command", "watch", "live", "record"])]
+    clear_history: bool,
+    /// Confirm destructive history actions such as --clear-history
+    #[arg(long)]
+    yes: bool,
+    /// Filter history queries by program basename
+    #[arg(long, value_name = "NAME")]
+    program: Option<String>,
+    /// Filter history queries by exit status
+    #[arg(long, value_enum)]
+    status: Option<CliStatus>,
+    /// Filter history queries to runs since duration (e.g. 24h, 7d) or YYYY-MM-DD
+    #[arg(long, value_name = "SPEC")]
+    since: Option<String>,
+    /// Maximum number of runs to include in --history or --trends
+    #[arg(long, value_name = "N")]
+    limit: Option<usize>,
+    /// Retention age limit in days (for --prune or auto-prune with --record)
+    #[arg(long, value_name = "DAYS")]
+    keep_days: Option<u64>,
+    /// Retention count limit (for --prune or auto-prune with --record)
+    #[arg(long, value_name = "N")]
+    keep_last: Option<usize>,
+    #[arg(
+        required_unless_present_any = [
+            "watch", "history", "history_show", "compare",
+            "trends", "history_stats", "prune", "delete", "clear_history"
+        ],
+        trailing_var_arg = true,
+        num_args = 1..,
+        value_name = "COMMAND"
+    )]
     command: Vec<OsString>,
 }
 
@@ -101,6 +183,35 @@ fn save_html(path: &Path, render: impl FnOnce(&mut dyn Write) -> io::Result<()>)
 
 fn execute(args: Args) -> anyhow::Result<i32> {
     use whatdid_fs::{Mode, Observation};
+    let history_opts = history::HistoryCliOptions {
+        db: args.history_db.as_deref(),
+        list: args.history,
+        show: args.history_show,
+        compare: args.compare.as_deref(),
+        trends: args.trends,
+        stats: args.history_stats,
+        prune: args.prune,
+        delete: args.delete,
+        clear: args.clear_history,
+        yes: args.yes,
+        program: args.program.as_deref(),
+        tag: args.tag.as_deref(),
+        status: args.status.map(Into::into),
+        since: args.since.as_deref(),
+        limit: args.limit,
+        keep_days: args.keep_days,
+        keep_last: args.keep_last,
+        json: args.json,
+        ascii: args.ascii,
+    };
+    if history_opts.any_action() {
+        let tty =
+            io::stdout().is_terminal() && std::env::var_os("TERM").is_none_or(|s| s != "dumb");
+        let color = tty && std::env::var_os("NO_COLOR").is_none();
+        let width = whatdid_platform::width().unwrap_or(100);
+        let ascii = args.ascii || !tty;
+        return Ok(history::run_action(history_opts, width, ascii, color));
+    }
     if let Some(path) = &args.html
         && let Err(e) = validate_destination(path)
     {
@@ -200,6 +311,36 @@ fn execute(args: Args) -> anyhow::Result<i32> {
     } else {
         None
     };
+    let recorded_id = if args.record {
+        let (source, argv0) = if args.watch {
+            (RunSource::Watch, None)
+        } else {
+            (
+                RunSource::Command,
+                args.command.first().map(OsString::as_os_str),
+            )
+        };
+        match history::record_run(
+            &report,
+            &history::RecordRequest {
+                explicit_db: args.history_db.as_deref(),
+                source,
+                program_argv0: argv0,
+                tag: args.tag.as_deref(),
+                private: args.private,
+                keep_days: args.keep_days,
+                keep_last: args.keep_last,
+            },
+        ) {
+            Ok(id) => Some(id),
+            Err(e) => {
+                let _ = writeln!(io::stderr(), "whatdid: cannot record history: {e}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let result = if args.json {
         writeln!(io::stdout(), "{}", whatdid_report::json(&report)?)
     } else {
@@ -209,6 +350,12 @@ fn execute(args: Args) -> anyhow::Result<i32> {
         let width = whatdid_platform::width().unwrap_or(100);
         let ascii = args.ascii || !tty;
         let mut summary = whatdid_report::summary(&report, width, ascii, color);
+        if let Some(id) = recorded_id {
+            summary.push('\n');
+            summary.push_str(&whatdid_report::history::recorded_notice(
+                id, width, ascii, color,
+            ));
+        }
         if let Some(path) = saved {
             summary.push('\n');
             summary.push_str(&whatdid_report::html_notice(

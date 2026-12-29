@@ -18,6 +18,7 @@ whatdid-runner = { path = "../whatdid-runner" }
 whatdid-report = { path = "../whatdid-report" }
 whatdid-platform = { path = "../whatdid-platform" }
 whatdid-fs = { path = "../whatdid-fs" }
+whatdid-history = { path = "../whatdid-history" }
 
 tempfile = "3"
 
