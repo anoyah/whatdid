@@ -41,14 +41,14 @@ pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::R
     }
     let child = command.spawn()?;
     drop(command);
-    release_pipe(STD_INPUT_HANDLE, STD_OUTPUT_HANDLE);
+    release_pipe(STD_INPUT_HANDLE, &[STD_OUTPUT_HANDLE, STD_ERROR_HANDLE]);
     if !redirect_stdout {
-        release_pipe(STD_OUTPUT_HANDLE, STD_INPUT_HANDLE);
+        release_pipe(STD_OUTPUT_HANDLE, &[STD_INPUT_HANDLE, STD_ERROR_HANDLE]);
     }
     Ok(child)
 }
 
-fn release_pipe(slot: STD_HANDLE, other: STD_HANDLE) {
+fn release_pipe(slot: STD_HANDLE, others: &[STD_HANDLE]) {
     // SAFETY: the single-use CLI owns its standard handles. The child has
     // inherited separate references. Only close a non-aliased pipe after
     // detaching it from the parent's table. The control handler never does I/O.
@@ -59,15 +59,14 @@ fn release_pipe(slot: STD_HANDLE, other: STD_HANDLE) {
         if handle.is_invalid() || GetFileType(handle) != FILE_TYPE_PIPE {
             return;
         }
-        if [other, STD_ERROR_HANDLE]
+        if others
             .iter()
-            .any(|&id| GetStdHandle(id).is_ok_and(|h| h == handle))
+            .any(|&id| GetStdHandle(id).is_ok_and(|h| !h.is_invalid() && h == handle))
         {
             return;
         }
-        if SetStdHandle(slot, HANDLE::default()).is_ok() {
-            let _ = CloseHandle(handle);
-        }
+        let _ = SetStdHandle(slot, HANDLE::default());
+        let _ = CloseHandle(handle);
     }
 }
 
