@@ -1,0 +1,111 @@
+:root {
+  color-scheme: light dark;
+  --bg: #fcfcff; --panel: #f3f5fa; --ink: #182033; --muted: #56627a;
+  --line: #dce1eb; --accent: #5146cc; --teal: #087b6c; --blue: #216cb2;
+  --amber: #a2540e; --red: #be334b; --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10131d; --panel: #191f2c; --ink: #edf0fb; --muted: #acb6cd;
+    --line: #30394c; --accent: #aba1ff; --teal: #63dabb;
+    --blue: #73baff; --amber: #ffb865; --red: #ff8699;
+  }
+}
+* { box-sizing: border-box }
+body { margin: 0; color: var(--ink); background: var(--bg); font: 15px/1.5 system-ui,sans-serif; font-variant-numeric: tabular-nums }
+nav, main, footer { width: min(1100px,92%); margin: auto }
+header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line) }
+nav, footer, .brand, .title, h2, .axis, .ruler div { display: flex; align-items: center; justify-content: space-between }
+nav { gap: 26px; min-height: 64px }
+a { text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 550 }
+a:hover, summary:hover, summary::marker, details[open]>summary { color: var(--accent) }
+.brand { margin-right: auto; gap: 10px; color: var(--ink); font-size: 21px; font-weight: 760; letter-spacing: -.05em }
+.brand svg { width: 29px; color: #5851d8 }
+.title { margin-top: 44px; gap: 10px; flex-wrap: wrap }
+h1, h2, p, dl, dd { margin: 0 }
+h1 { font-size: clamp(27px,4vw,39px); letter-spacing: -.045em; line-height: 1.2 }
+.status { font: 600 14px var(--mono); border: 1px solid currentColor; border-radius: 6px; padding: 7px 12px }
+.ok, .added summary span:first-child, .plus { color: var(--teal) }
+.bad, .deleted summary span:first-child, .minus { color: var(--red) }
+.metrics { display: grid; grid-template-columns: repeat(4,1fr); margin: 28px 0 0; border-block: 1px solid var(--line); padding: 24px 0; gap: 18px }
+dt, small, p, footer, .axis, .ruler { color: var(--muted) }
+dt, .ruler, legend { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .07em }
+dd { font-size: clamp(21px,3vw,32px); letter-spacing: -.04em; font-weight: 600; overflow-wrap: anywhere }
+section { padding: 34px 0; scroll-margin-top: 64px; border-bottom: 1px solid var(--line); --label: 172px }
+h2 { font-size: 23px; line-height: 1.25; letter-spacing: -.03em; gap: 8px; flex-wrap: wrap }
+h2 span { color: var(--accent); font: 550 14px var(--mono); letter-spacing: 0 }
+p { margin: 10px 0 15px; font-size: 14px; overflow-wrap: anywhere }
+.warning, .modified summary span:first-child { color: var(--amber) }
+.stats { display: flex; flex-wrap: wrap; gap: 5px 24px }
+.stats span { white-space: nowrap }
+.empty, .info { background: var(--panel); border-radius: 6px; padding: 16px; overflow-wrap: anywhere }
+.tracks { margin: 22px 0 16px }
+.track { display: grid; grid-template-columns: var(--label) 1fr; align-items: center; border-top: 1px solid var(--line); --tone: var(--accent) }
+.rss { --tone: var(--teal) }
+.read { --tone: var(--blue) }
+.write { --tone: var(--amber) }
+.track b { font-size: 14px }
+.track b::before { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--tone); border-radius: 50%; margin-right: 7px }
+.track small { display: block; font: 12px var(--mono); margin: 5px 0 0 15px }
+.plot, .lane { background: linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0 / 25% 100%; border-right: 1px solid var(--line) }
+.plot { width: 100%; min-width: 0; height: 85px; color: var(--tone); fill: currentColor }
+.plot path { opacity: .11 }
+.plot line { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke }
+.plot circle:hover { stroke: currentColor; stroke-width: 6 }
+.axis { margin-left: var(--label); border-top: 1px solid var(--line); padding-top: 6px; font: 12px var(--mono) }
+details { border-top: 1px solid var(--line) }
+summary { padding: 12px 4px; cursor: pointer; font-weight: 550; transition: background .15s }
+summary:hover { background: var(--panel) }
+.scroll, pre { overflow: auto; max-height: 480px }
+table { width: 100%; border-collapse: collapse; text-align: right; font: 13px var(--mono); white-space: nowrap }
+td, th { padding: 9px; border-bottom: 1px solid var(--line) }
+th { background: var(--panel); position: sticky; top: 0 }
+.timeline summary, .ruler, .changes summary { display: grid; align-items: center; gap: 14px; grid-template-columns: minmax(0,29%) 1fr 100px; font: 13px var(--mono) }
+summary::-webkit-details-marker { display: none }
+.ruler { padding: 10px 4px; font: 11px var(--mono) }
+.timeline summary span:last-child, .changes summary span:last-child, .ruler span:last-child { text-align: right }
+.timeline summary span:last-child::after, .changes summary span:last-child::after { content: " ›"; color: var(--accent) }
+.timeline details[open] summary span:last-child::after, .changes details[open] summary span:last-child::after { content: " ⌄" }
+.process { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.process small { font-size: 12px }
+.lane { height: 22px; position: relative; overflow: hidden }
+.lane i { position: absolute; inset-block: 5px; min-width: 2px; border-radius: 3px; background: var(--accent) }
+.timeline details:first-of-type i { background: var(--teal) }
+.info { margin-bottom: 12px; font-size: 14px; line-height: 1.85 }
+fieldset { min-width: 0; margin: 0; padding: 0; border: none }
+legend, input { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%) }
+label { display: inline-block; cursor: pointer; padding: 7px 12px; font-weight: 550; font-size: 14px; border-bottom: 2px solid transparent }
+input:checked+label { color: var(--accent); border-color: currentColor }
+input:focus-visible+label { outline: 2px solid var(--accent) }
+input:disabled+label { cursor: default; color: var(--muted) }
+#show-added:checked~.changes details:not(.added),
+#show-modified:checked~.changes details:not(.modified),
+#show-deleted:checked~.changes details:not(.deleted) { display: none }
+.changes summary { grid-template-columns: 92px minmax(0,1fr) auto; overflow-wrap: anywhere }
+code, pre { font: 13px/1.6 var(--mono) }
+pre { padding: 12px; margin: 10px 0 0; background: var(--bg); tab-size: 4 }
+.hunk { color: var(--accent) }
+footer { padding: 24px 0 48px; font-size: 13px }
+@media (max-width: 650px) {
+  nav { gap: 12px; min-height: 52px; flex-wrap: wrap; padding-block: 8px }
+  nav a, label { font-size: 12px }
+  .brand { font-size: 17px; gap: 5px }
+  .brand svg { width: 21px }
+  .metrics { grid-template-columns: 1fr 1fr; margin-top: 18px; padding-block: 16px }
+  .title { margin-top: 24px }
+  section { padding: 22px 0; --label: 0px }
+  h2 { font-size: 20px }
+  .track { display: block; padding-top: 8px }
+  .track div { display: flex; align-items: center; justify-content: space-between }
+  .track small { margin: 0 }
+  .plot { height: 65px; display: block }
+  .timeline summary, .ruler, .changes summary { font-size: 11px; gap: 6px; grid-template-columns: minmax(0,36%) 1fr 82px }
+  .ruler { letter-spacing: 0; font-size: 10px }
+  .changes summary { grid-template-columns: 68px minmax(0,1fr) minmax(0,32%) }
+  label { padding: 6px }
+}
+@media print {
+  header { position: static }
+  body { background: white; color: black; print-color-adjust: exact }
+  .track, details, .metrics { break-inside: avoid }
+}

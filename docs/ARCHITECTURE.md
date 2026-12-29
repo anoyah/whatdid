@@ -2,6 +2,10 @@
 
 Resource Analysis, Filesystem Impact and Execution Timeline produce portable evidence. Visual Reports consume it. Keep observation independent of terminal, standalone HTML (v0.5) and live TUI (v0.6) rendering. History and comparisons follow in v0.7.
 
+## HTML presentation
+
+`whatdid-report::html` streams a self-contained UTF-8 HTML document directly from a portable `Report`. It emits no JavaScript or external references and applies a restrictive Content Security Policy. All untrusted text (process names, relative paths, hashes, diff lines and omission reasons) escapes HTML syntax, control characters and Unicode bidi overrides. Only trusted markup and finite numeric SVG/CSS geometry enter attributes. The CLI validates the destination before launch and writes atomically with `persist_noclobber` inside the destination directory.
+
 ## Process discovery
 
 The runner schedules optional process scans and direct resource samples on the same scoped worker with independent deadlines. The main thread retains the launched process until the worker stops. whatdid-platform traverses descendants breadth-first, deduplicates PIDs and rejects parent edges with inconsistent birth order. macOS uses libproc, Linux uses each thread's children list with a /proc stat parent index fallback, and Windows uses Tool Help snapshots and query handles. No command-line or environment collection is needed.

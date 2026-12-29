@@ -13,7 +13,7 @@ Run a command and inspect its resource costs when it finishes. One binary, no co
 - **Resource Analysis** tracks CPU, memory and I/O over time.
 - **Filesystem Impact** compares scoped snapshots and shows changed files, logical byte deltas and optional text diffs.
 - **Execution Timeline** maps sampled process lifetimes, overlapping work and the longest observed child spans.
-- **Visual Reports** start in the terminal, with standalone HTML planned for v0.5 and a live TUI for v0.6.
+- **Visual Reports** render in the terminal and as standalone offline HTML files, with a live TUI planned for v0.6.
 
 The working name is whatdid. Naming will be reviewed before public release.
 
@@ -30,9 +30,20 @@ whatdid --files --exclude 'vendor/' -- npm install
 whatdid --low-overhead -- git status
 whatdid --ascii -- git status
 whatdid --json -- cargo test > report.json
+whatdid --all --diff --html report.html -- cargo test
 ```
 
 By default the summary goes to stderr so stdout remains pipeable. JSON reserves stdout and directs both child streams to stderr. The child keeps its exit code. Arguments and environment are omitted from reports. Child output may still contain secrets.
+
+## Standalone HTML reports
+
+```sh
+whatdid --html report.html -- cargo build
+whatdid --all --diff --html run.html -- npm test
+whatdid --json --html run.html -- cargo test > report.json
+```
+
+`--html PATH` writes a single self-contained offline file with no JavaScript or external requests. It includes inline SVG resource charts spaced by real timestamps, the process timeline when `--processes` or `--all` is enabled, and filterable file changes with optional hashes and diffs. Existing files are never overwritten. See [HTML report semantics](docs/CLI.md#html-reports).
 
 ## Which processes ran together?
 

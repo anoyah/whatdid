@@ -1,6 +1,16 @@
 # Status
 
-## 0.4.0 — implemented locally, unreleased
+## 0.5.0 — implemented locally, unreleased
+
+Standalone offline HTML reports are available with `--html PATH`. The report uses the same portable `Report` data as terminal and JSON output, writes through a temporary file with no-clobber persistence and leaves the child's exit code and JSON stdout isolation unchanged. It contains zero JavaScript, a restrictive Content Security Policy, time-spaced inline SVG resource charts, a hierarchical process timeline and CSS-only filterable filesystem changes with optional hashes and bounded unified diffs.
+
+### Current validation
+
+- Apple Silicon macOS passed formatting, strict Clippy, a locked release build (2,338,608 bytes stripped) and all 61 workspace tests in both debug and release.
+- Smoke-tested `whatdid --all --diff --html` on a real parallel shell workload that added, modified and deleted files. The generated 16,629-byte HTML file included resource SVG plots, the process timeline and file diffs with no `<script>` tags or external URLs.
+- Earlier Linux ARM64, cross-target Clippy and platform caveats from v0.4.0 continue to apply. Hosted CI, Linux x86_64 and native Windows runs have not been executed for v0.5.0.
+
+## 0.4.0 baseline
 
 Execution Timeline is available with --processes. Use --all to include filesystem snapshots. The new whatdid-process crate tracks observed identities, first and last sightings, disappearance bounds, overlap, aggregate counters and the three longest child spans. The existing resource summary remains separate.
 
@@ -53,10 +63,10 @@ Resource scope differs by OS. Observation ends with the root command and does no
 
 Samples cover the launched process. CPU accounting at exit may include waited descendants. Short commands may have no samples. I/O may be unavailable or partial. Windows reports process transfer counts including non-disk I/O. Long runs use thinning and can miss brief spikes. See [CLI semantics](CLI.md#resource-measurements).
 
-Standalone HTML, live TUI, history, AI session analysis, benchmarks and distribution remain on the [roadmap](../ROADMAP.md).
+Live TUI, history, AI session analysis, benchmarks and distribution remain on the [roadmap](../ROADMAP.md).
 
 ## Next
 
-Run Linux x86_64 and native Windows smoke tests, including early pipe closure and console interrupts. Measure wrapper-only RSS and sustained overhead before making performance claims.
+Run Linux x86_64 and native Windows smoke tests, including early pipe closure, console interrupts and `--html` no-clobber persistence. Measure wrapper-only RSS and sustained overhead before making performance claims.
 
-The next milestone is v0.5.0 standalone offline HTML reports with resource charts, file impact and process timelines.
+The next milestone is v0.6.0 live TUI with dynamic CPU, memory and I/O charts, process trees, file events and independent observer sessions.

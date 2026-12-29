@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — Unreleased
+
+- Add `--html PATH` to save a standalone offline HTML report alongside the normal terminal summary or JSON output.
+- Render summary metrics, time-spaced inline SVG resource charts (CPU, RSS, read/write rates) with gap markers and a collapsible sample table, a hierarchical process execution timeline and filterable filesystem impact with hashes and bounded unified diffs.
+- Keep HTML reports self-contained with zero JavaScript, a restrictive Content Security Policy (`default-src 'none'`), automatic light/dark and print styling, control/bidi/HTML escaping and no command arguments or environment variables.
+- Validate the destination before launch (exit 2) and write atomically without replacing existing files via a temporary file in the destination directory.
+
 ## 0.4.0 — Unreleased
 
 - Add --processes for a sampled process tree with overlapping spans, peak observed concurrency, resource totals and the three longest observed child spans.

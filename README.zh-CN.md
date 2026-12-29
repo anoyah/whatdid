@@ -11,7 +11,7 @@ Understand what happens when you run a command.
 - **资源分析**：查看 CPU、内存、I/O 和资源趋势。
 - **文件系统影响**：比较命令前后的快照，查看文件增删改、逻辑字节变化和可选文本差异。
 - **执行时间轴**：查看采样进程树、并发时段、资源汇总和耗时最长的子进程。
-- **可视化报告**：从终端摘要开始，计划在 v0.5 提供独立 HTML 报告，在 v0.6 提供实时 TUI。
+- **可视化报告**：提供终端摘要与独立离线 HTML 报告，计划在 v0.6 提供实时 TUI。
 
 项目暂用 whatdid，正式发布前再统一评估名称。
 
@@ -25,9 +25,20 @@ whatdid cargo build
 whatdid --low-overhead -- git status
 whatdid --ascii -- git status
 whatdid --json -- cargo test > report.json
+whatdid --all --diff --html report.html -- cargo test
 ```
 
 默认摘要写入 stderr，保留 stdout 管道和命令退出码。JSON 模式独占 stdout，子命令的两路输出都写入 stderr。报告不含命令参数和环境变量，子命令自身仍可能输出敏感信息。支持 NO_COLOR。缺失指标显示 N/A 或 null。
+
+## 独立离线 HTML 报告
+
+```sh
+whatdid --html report.html -- cargo build
+whatdid --all --diff --html run.html -- npm test
+whatdid --json --html run.html -- cargo test > report.json
+```
+
+`--html PATH` 生成单个无需联网、不含 JavaScript 的离线 HTML 文件，包含按真实时间戳排列的 SVG 资源趋势图、可选的进程时间轴以及可筛选的文件变更和差异。目标文件已存在时拒绝覆盖，也不会影响子命令退出码或 JSON stdout 隔离。详见[HTML 报告说明](docs/CLI.md#html-reports)。
 
 ## 查看进程树与执行时间轴
 

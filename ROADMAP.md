@@ -8,7 +8,7 @@ Resource Analysis explains cost. Filesystem Impact shows changes. Execution Time
 - [x] v0.2.0 — CPU utilization, memory samples, OS I/O counters, Unicode and ASCII trends, adaptive sampling and low-overhead mode
 - [x] v0.3.0 — Filesystem Impact. Before/after snapshots, additions, changes, deletions, space deltas, file diffs, hashes, gitignore, exclusions, directory folding, scope and attribution limits
 - [x] v0.4.0 — Execution Timeline. Child discovery, process tree, lifecycle, overlapping spans, aggregate resources and slowest processes
-- [ ] v0.5.0 — Standalone offline HTML reports with resource charts, file changes and a process timeline
+- [x] v0.5.0 — Standalone offline HTML reports with resource charts, file changes and a process timeline
 - [ ] v0.6.0 — Live CPU, memory and I/O charts, dynamic tree, file events and independent observer sessions
 - [ ] v0.7.0 — SQLite history, queries, performance comparisons, trends, retention and privacy
 - [ ] v0.8.0 — AI session file summaries, line changes, language breakdown, Git analysis, read-only MCP and Codex/Claude Code examples
@@ -26,5 +26,6 @@ Keep whatdid as the working name. Review naming and command and package conflict
 - [x] Validate file snapshots, scoped ignore rules, same-size rewrites, text patches, partial results and terminal folding on Apple Silicon.
 - [x] Validate nested and overlapping processes, PID reuse, bounded history, resource aggregation and timeline rendering.
 - [x] Run Linux ARM64 workspace tests in an offline container, including /proc parent discovery without task children files.
+- [x] Validate standalone offline HTML reports, resource SVG charts, process timeline lanes, CSS-only file filtering, CSP isolation and no-clobber file creation on Apple Silicon.
 - [ ] Verify Linux x86_64 and native Windows behavior, including terminal interrupts and early pipe closure.
 - [ ] Verify wrapper memory use and sustained overhead.

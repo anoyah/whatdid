@@ -1,6 +1,6 @@
 # Command line
 
-`whatdid [--ascii] [--json] [--low-overhead | --processes | --all] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
+`whatdid [--ascii] [--json] [--html PATH] [--low-overhead | --processes | --all] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
 
 Options after PROGRAM belong to the child. Use -- before ambiguous program names. Shell syntax requires explicitly running a shell. stdin is inherited. Human mode inherits stdout and stderr and appends the summary to stderr. NO_COLOR disables styling. Redirected summaries use plain ASCII.
 
@@ -24,6 +24,21 @@ NO_COLOR=1 whatdid --ascii -- git status
 Wall time includes process launch and waiting. User and System are CPU durations. Peak RSS is displayed in MiB. Unix accounting can include waited descendants according to OS rules. Windows measures the launched process. Neither measures simultaneous process-tree memory.
 
 On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
+
+## HTML reports
+
+Use `--html PATH` to save a standalone offline HTML file alongside the normal terminal summary or JSON output. The destination must be a new filename inside an existing directory; `-`, directories, missing parent directories and existing files (including symlinks) fail before launch with status 2.
+
+The report is written via a temporary file in the destination directory and committed without replacing an existing file. If the child creates the destination during execution, `whatdid` prints a diagnostic on stderr, leaves the child's file intact and still emits the normal summary or JSON and child exit status. A failed spawn creates no file. In human mode, stderr appends `HTML → PATH` (or `HTML -> PATH` in ASCII).
+
+HTML reports contain no JavaScript, no external requests and a restrictive Content Security Policy (`default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`). They include:
+
+- Summary metrics (wall time, average CPU, peak RSS, CPU time and exit code or signal).
+- Inline SVG charts for CPU, resident memory, read rate and write rate spaced by real timestamps, with gaps for missing observations and a collapsible sample table.
+- When `--processes` or `--all` is enabled, a hierarchical process timeline sharing the wall-time axis with estimated span markers, longest child rankings and limited-observation warnings.
+- When file observation is enabled, CSS-only filters (All, Added, Modified, Deleted), logical byte deltas, optional BLAKE3 hashes and bounded unified diffs.
+
+Command arguments and environment variables are omitted. Review child file paths, hashes and diffs for sensitive information before sharing an HTML report.
 
 ## Execution Timeline
 

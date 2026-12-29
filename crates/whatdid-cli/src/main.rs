@@ -16,6 +16,9 @@ struct Args {
     /// Reserve stdout for JSON and send both child streams to stderr
     #[arg(long)]
     json: bool,
+    /// Also save a standalone offline report to a new file
+    #[arg(long, value_name = "PATH")]
+    html: Option<PathBuf>,
     /// Use ASCII instead of Unicode symbols
     #[arg(long)]
     ascii: bool,
@@ -50,8 +53,49 @@ struct Args {
     command: Vec<OsString>,
 }
 
+fn output_directory(path: &Path) -> &Path {
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+
+fn validate_destination(path: &Path) -> io::Result<()> {
+    if path.file_name().is_none() || path == Path::new("-") || !output_directory(path).is_dir() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "choose a file in an existing directory",
+        ));
+    }
+    match path.symlink_metadata() {
+        Ok(_) => Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            "destination already exists",
+        )),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+fn save_html(path: &Path, render: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> io::Result<()> {
+    let mut temp = tempfile::NamedTempFile::new_in(output_directory(path))?;
+    {
+        let mut writer = io::BufWriter::new(temp.as_file_mut());
+        render(&mut writer)?;
+        writer.flush()?;
+    }
+    // The command can create the destination after validation. Never replace it.
+    temp.persist_noclobber(path).map_err(|e| e.error)?;
+    Ok(())
+}
+
 fn execute(args: Args) -> anyhow::Result<i32> {
     use whatdid_fs::{Mode, Observation};
+    if let Some(path) = &args.html
+        && let Err(e) = validate_destination(path)
+    {
+        let _ = writeln!(io::stderr(), "whatdid: invalid HTML destination: {e}");
+        return Ok(2);
+    }
     let observe = args.all
         || args.files
         || args.hash
@@ -98,6 +142,17 @@ fn execute(args: Args) -> anyhow::Result<i32> {
         whatdid_platform::start_post_run();
         report.files = Some(scan.finish(whatdid_platform::cancelled));
     }
+    let saved = if let Some(path) = &args.html {
+        match save_html(path, |out| whatdid_report::html::write(out, &report)) {
+            Ok(()) => Some(path),
+            Err(e) => {
+                let _ = writeln!(io::stderr(), "whatdid: cannot save HTML report: {e}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     let result = if args.json {
         writeln!(io::stdout(), "{}", whatdid_report::json(&report)?)
     } else {
@@ -105,11 +160,18 @@ fn execute(args: Args) -> anyhow::Result<i32> {
             io::stderr().is_terminal() && std::env::var_os("TERM").is_none_or(|s| s != "dumb");
         let color = tty && std::env::var_os("NO_COLOR").is_none();
         let width = whatdid_platform::width().unwrap_or(100);
-        writeln!(
-            io::stderr(),
-            "{}",
-            whatdid_report::summary(&report, width, args.ascii || !tty, color)
-        )
+        let ascii = args.ascii || !tty;
+        let mut summary = whatdid_report::summary(&report, width, ascii, color);
+        if let Some(path) = saved {
+            summary.push('\n');
+            summary.push_str(&whatdid_report::html_notice(
+                &path.to_string_lossy(),
+                width,
+                ascii,
+                color,
+            ));
+        }
+        writeln!(io::stderr(), "{summary}")
     };
     if let Err(e) = result {
         let _ = writeln!(io::stderr(), "whatdid: cannot write report: {e}");

@@ -1,10 +1,17 @@
 use whatdid_core::{Report, Sample};
 mod files;
+pub mod html;
 mod text;
 mod timeline;
 
 pub fn json(r: &Report) -> serde_json::Result<String> {
     serde_json::to_string(r)
+}
+
+pub fn html_notice(path: &str, width: usize, ascii: bool, color: bool) -> String {
+    let arrow = if ascii { "->" } else { "→" };
+    let line = format!("HTML {arrow} {}", text::safe(path, ascii));
+    text::style(text::fit(&line, width.max(1), ascii), color, 36)
 }
 
 fn duration(ns: u128) -> String {
