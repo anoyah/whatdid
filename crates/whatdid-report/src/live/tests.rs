@@ -154,6 +154,42 @@ fn processes_and_files_tabs_respect_scroll_and_ascii() {
 }
 
 #[test]
+fn overview_chart_rows_align_on_same_axis() {
+    let (res, tree, events) = sample_data();
+    let snap = sample_snapshot(&res, &tree, &events);
+    let view = LiveView {
+        tab: LiveTab::Overview,
+        color: false,
+        ascii: false,
+        ..Default::default()
+    };
+    let frame = render_frame(&snap, &view, 90, 24);
+    let chart_lines: Vec<&str> = ["CPU     ", "RSS     ", "Read/s  ", "Write/s "]
+        .into_iter()
+        .map(|prefix| {
+            frame
+                .lines()
+                .find(|l| l.starts_with(prefix))
+                .unwrap_or_else(|| panic!("missing chart row {prefix}: {frame}"))
+        })
+        .collect();
+    let max_cols: Vec<Option<usize>> = chart_lines
+        .iter()
+        .map(|line| line.find("max ").map(|i| line[..i].width()))
+        .collect();
+    assert!(
+        max_cols.windows(2).all(|w| w[0] == w[1]),
+        "misaligned max columns {max_cols:?}:\n{}",
+        chart_lines.join("\n")
+    );
+    assert!(
+        chart_lines.iter().all(|l| l.width() == 90),
+        "expected full-width aligned chart rows:\n{}",
+        chart_lines.join("\n")
+    );
+}
+
+#[test]
 fn live_frame_fits_narrow_and_tiny_terminals() {
     let (res, tree, events) = sample_data();
     let snap = sample_snapshot(&res, &tree, &events);

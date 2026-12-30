@@ -7,8 +7,9 @@ use nix::{
 use std::{
     env,
     ffi::{CString, OsStr, OsString},
-    io,
+    io::{self, IsTerminal},
     mem::MaybeUninit,
+    os::fd::AsRawFd,
     os::unix::ffi::OsStrExt,
     path::Path,
     sync::atomic::{AtomicI32, Ordering},
@@ -54,6 +55,21 @@ pub fn install_handlers() -> io::Result<()> {
 pub struct Child(Pid);
 
 pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::Result<Child> {
+    spawn_inner(program, args, redirect_stdout, false)
+}
+
+/// Spawn a child for `--live` mode, routing child TTY output to `/dev/null` so
+/// it does not overwrite the alternate-screen UI. Piped stdout is preserved.
+pub fn spawn_live(program: &OsStr, args: &[OsString]) -> io::Result<Child> {
+    spawn_inner(program, args, false, true)
+}
+
+fn spawn_inner(
+    program: &OsStr,
+    args: &[OsString],
+    redirect_stdout: bool,
+    quiet_tty: bool,
+) -> io::Result<Child> {
     if program.is_empty() {
         return Err(Errno::ENOENT.into());
     }
@@ -69,6 +85,16 @@ pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::R
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut actions = PosixSpawnFileActions::init()?;
+    let null_sink = if quiet_tty {
+        let sink = std::fs::OpenOptions::new().write(true).open("/dev/null")?;
+        actions.add_dup2(sink.as_raw_fd(), libc::STDERR_FILENO)?;
+        if io::stdout().is_terminal() {
+            actions.add_dup2(sink.as_raw_fd(), libc::STDOUT_FILENO)?;
+        }
+        Some(sink)
+    } else {
+        None
+    };
     if redirect_stdout {
         actions.add_dup2(libc::STDERR_FILENO, libc::STDOUT_FILENO)?;
     }
@@ -99,6 +125,7 @@ pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::R
             }
         }
     };
+    drop(null_sink);
     let pending = PID.swap(pid.as_raw(), Ordering::Relaxed);
     if pending < 0
         && let Ok(sig) = Signal::try_from(-pending)

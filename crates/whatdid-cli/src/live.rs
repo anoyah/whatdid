@@ -103,7 +103,9 @@ fn apply_key(view: &mut LiveView, key: Key) -> bool {
 }
 
 fn term_dims() -> (usize, usize) {
-    whatdid_platform::terminal_size().unwrap_or((100, 28))
+    let (w, h) = whatdid_platform::terminal_size().unwrap_or((100, 28));
+    // Reserve one column so the rightmost glyph never clips on terminal wrap.
+    (w.saturating_sub(1).max(1), h)
 }
 
 fn default_view(ascii_flag: bool) -> (bool, LiveView) {
@@ -141,7 +143,7 @@ pub fn run_live_command(
     let mut stream = watch_root
         .and_then(|(root, exclude, gitignore)| EventStream::start(root, exclude, gitignore).ok());
     let start = Instant::now();
-    let child = whatdid_platform::spawn(program, args, false).map_err(Error::Spawn)?;
+    let child = whatdid_platform::spawn_live(program, args).map_err(Error::Spawn)?;
     let target_label = Path::new(program)
         .file_name()
         .unwrap_or(program)

@@ -97,7 +97,7 @@ fn render_header(snap: &LiveSnapshot<'_>, view: &LiveView, width: usize) -> Vec<
                 view.color,
                 "1"
             ),
-            " ".repeat(gap.saturating_sub(2)),
+            " ".repeat(gap),
             styled_if(right_plain, view.color, "36")
         )
     } else {
@@ -222,43 +222,44 @@ fn render_chart_row(
     if width < 22 {
         return fit(&format!("{prefix}{val_str}"), width, ascii);
     }
-    let right_plain = format!(" {val_str:>10}");
-    let show_peak = width >= 62;
+    let val_col = format!(" {val_str:>12}");
+    let peak_col = format!("{peak_str:<17}");
+    let show_peak = width >= 64;
     let suffix_plain = if show_peak {
-        format!("{right_plain}  {peak_str}")
+        format!("{val_col}  {peak_col}")
     } else {
-        right_plain
+        val_col.clone()
     };
     let chart_cols = width.saturating_sub(prefix.width() + suffix_plain.width());
     if chart_cols < 4 || values.is_empty() {
         return fit(&format!("{prefix}{val_str}  {peak_str}"), width, ascii);
     }
+    let fill = if ascii { '.' } else { '·' };
     let bars = if values.iter().flatten().count() == 0 {
-        let fill = if ascii { '.' } else { '·' };
-        fill.to_string().repeat(chart_cols)
+        styled_if(fill.to_string().repeat(chart_cols), color, "90")
     } else {
         let s = sparkline(values, chart_cols, ascii, floor);
         let pad = chart_cols.saturating_sub(s.width());
         if pad > 0 {
-            format!("{}{s}", " ".repeat(pad))
+            format!(
+                "{}{}",
+                styled_if(s, color, color_code),
+                styled_if(fill.to_string().repeat(pad), color, "90")
+            )
         } else {
-            s
+            styled_if(s, color, color_code)
         }
     };
     let suffix = if show_peak {
         format!(
             "{}  {}",
-            styled_if(format!(" {val_str:>10}"), color, color_code),
-            styled_if(peak_str, color, "90")
+            styled_if(val_col, color, color_code),
+            styled_if(peak_col, color, "90")
         )
     } else {
-        styled_if(format!(" {val_str:>10}"), color, color_code)
+        styled_if(val_col, color, color_code)
     };
-    format!(
-        "{}{}{suffix}",
-        styled_if(prefix, color, "1"),
-        styled_if(bars, color, color_code)
-    )
+    format!("{}{bars}{suffix}", styled_if(prefix, color, "1"))
 }
 
 fn tree_order(t: &Timeline) -> Vec<(usize, String, bool)> {
@@ -449,8 +450,23 @@ fn render_overview(
                 view.color,
                 "1",
             ));
-            let rows = tree_order(tree);
-            for (id, prefix, last) in rows.into_iter().take(proc_rows.saturating_sub(1)) {
+            let rows: Vec<_> = tree_order(tree)
+                .into_iter()
+                .take(proc_rows.saturating_sub(1))
+                .collect();
+            let dur_width = rows
+                .iter()
+                .map(|(id, _, _)| duration(tree.spans[*id].span_ns).width())
+                .max()
+                .unwrap_or(0);
+            let bar_avail = width.saturating_sub(dur_width + 2);
+            let bar_room = if bar_avail >= 26 {
+                (bar_avail / 2).min(bar_avail - 16).min(48)
+            } else {
+                0
+            };
+            let label_room = width.saturating_sub(bar_room + dur_width + 2);
+            for (id, prefix, last) in rows {
                 let p = &tree.spans[id];
                 let arm = match (id, view.ascii, last) {
                     (0, _, _) => "",
@@ -465,9 +481,7 @@ fn render_overview(
                     prefix
                 };
                 let label = format!("{prefix}{arm}{} [{}]", safe(&p.name, view.ascii), p.pid);
-                let dur = duration(p.span_ns);
-                let bar_room = if width >= 48 { (width / 3).min(28) } else { 0 };
-                let label_room = width.saturating_sub(bar_room + dur.width() + 2);
+                let dur = format!("{:>dur_width$}", duration(p.span_ns));
                 let bar = if bar_room > 0 {
                     styled_if(
                         process_bar(p, snap.elapsed_ns, bar_room, view.ascii),
@@ -595,7 +609,12 @@ fn render_processes(
         } else {
             format!("{dur:>9}")
         };
-        let bar_room = if width >= 60 { (width / 4).min(26) } else { 0 };
+        let bar_avail = width.saturating_sub(meta.width() + 2);
+        let bar_room = if width >= 60 && bar_avail >= 26 {
+            (bar_avail / 2).min(bar_avail - 16).min(48)
+        } else {
+            0
+        };
         let label_room = width.saturating_sub(bar_room + meta.width() + 2);
         if bar_room > 0 {
             let bar = styled_if(

@@ -1,7 +1,7 @@
 pub use std::process::Child;
 use std::{
     ffi::{OsStr, OsString},
-    io,
+    io::{self, IsTerminal},
     os::windows::io::AsRawHandle,
     process::{Command, Stdio},
 };
@@ -38,6 +38,21 @@ pub fn install_handlers() -> io::Result<()> {
     unsafe { SetConsoleCtrlHandler(Some(handle), true) }.map_err(io::Error::other)
 }
 pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::Result<Child> {
+    spawn_inner(program, args, redirect_stdout, false)
+}
+
+/// Spawn a child for `--live` mode, routing child TTY output to `NUL` so it
+/// does not overwrite the alternate-screen UI. Piped stdout is preserved.
+pub fn spawn_live(program: &OsStr, args: &[OsString]) -> io::Result<Child> {
+    spawn_inner(program, args, false, true)
+}
+
+fn spawn_inner(
+    program: &OsStr,
+    args: &[OsString],
+    redirect_stdout: bool,
+    quiet_tty: bool,
+) -> io::Result<Child> {
     // Clear HANDLE_FLAG_INHERIT on our original std handles before spawn so
     // the child only receives the exact three stdio handles created by Command
     // (avoiding leaked duplicate pipe handles when bInheritHandles=TRUE).
@@ -47,7 +62,12 @@ pub fn spawn(program: &OsStr, args: &[OsString], redirect_stdout: bool) -> io::R
 
     let mut command = Command::new(program);
     command.args(args);
-    if redirect_stdout {
+    if quiet_tty {
+        command.stderr(Stdio::null());
+        if io::stdout().is_terminal() {
+            command.stdout(Stdio::null());
+        }
+    } else if redirect_stdout {
         command.stdout(Stdio::from(io::stderr()));
     }
     let child = command.spawn()?;
