@@ -148,7 +148,7 @@ struct Args {
     /// Render output as GitHub-flavored Markdown
     #[arg(long, conflicts_with_all = ["json", "live", "watch", "mcp"])]
     markdown: bool,
-    /// Run repeated benchmark iterations with warmup and statistics
+    /// Benchmark a command (example: --bench --runs 10 -- cargo test)
     #[arg(long, conflicts_with_all = ["live", "watch", "session", "mcp"])]
     bench: bool,
     /// Number of measured benchmark iterations (with --bench, default 5)
@@ -291,7 +291,7 @@ fn execute(args: Args) -> anyhow::Result<i32> {
             Ok(r) => r,
             Err(e) => {
                 let _ = writeln!(io::stderr(), "whatdid: {e}");
-                return Ok(2);
+                return Ok(whatdid_platform::interrupt_exit_code().unwrap_or(2));
             }
         };
         let out = if args.json {

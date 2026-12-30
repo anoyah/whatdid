@@ -7,6 +7,33 @@ fn bin() -> Command {
 }
 
 #[test]
+#[cfg(unix)]
+fn interrupt_stops_warmup_and_measured_runs_even_if_child_succeeds() {
+    for warmup in ["2", "0"] {
+        let out = bin()
+            .args([
+                "--bench",
+                "--json",
+                "--warmup",
+                warmup,
+                "--runs",
+                "3",
+                "--",
+                "sh",
+                "-c",
+                "trap '' INT; echo started >&2; kill -INT $PPID; exit 0",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(130));
+        assert!(out.stdout.is_empty());
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(stderr.matches("started").count(), 1);
+        assert!(stderr.contains("benchmark interrupted"));
+    }
+}
+
+#[test]
 fn bench_runs_warmup_stats_and_markdown() {
     let out = bin()
         .args([

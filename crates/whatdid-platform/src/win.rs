@@ -28,6 +28,7 @@ extern "system" fn handle(event: u32) -> BOOL {
     // The console also delivers the event to the child.
     let handled = event == CTRL_C_EVENT || event == CTRL_BREAK_EVENT;
     if handled {
+        crate::record_interrupt(130);
         crate::cancel_post_run();
     }
     handled.into()

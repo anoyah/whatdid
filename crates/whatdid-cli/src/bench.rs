@@ -21,6 +21,13 @@ pub struct BenchConfig<'a> {
     pub files: Option<BenchFilesConfig<'a>>,
 }
 
+fn check_interrupt() -> Result<(), String> {
+    if whatdid_platform::interrupt_exit_code().is_some() {
+        return Err("benchmark interrupted".into());
+    }
+    Ok(())
+}
+
 /// Run warmup iterations followed by measured iterations and compute summary statistics.
 pub fn execute(
     program: &OsString,
@@ -40,15 +47,17 @@ pub fn execute(
     };
 
     for _ in 0..cfg.warmup {
+        check_interrupt()?;
         let _ = whatdid_runner::run(program, args, true, cfg.low_overhead, false)
             .map_err(|e| format!("warmup failed: {e}"))?;
     }
 
-    let mut samples = Vec::with_capacity(cfg.runs);
+    let mut samples = Vec::new();
     let mut succeeded = 0usize;
     let mut failed = 0usize;
 
     for idx in 1..=cfg.runs {
+        check_interrupt()?;
         let observation = match &cfg.files {
             Some(fc) => Some(
                 Observation::begin(fc.root, fc.exclude, fc.gitignore, Mode::Metadata)
@@ -56,10 +65,12 @@ pub fn execute(
             ),
             None => None,
         };
+        check_interrupt()?;
         let r = whatdid_runner::run(program, args, true, cfg.low_overhead, false)
             .map_err(|e| format!("benchmark run #{idx} failed: {e}"))?;
+        check_interrupt()?;
         let files = observation.map(|scan| {
-            let impact = scan.finish(whatdid_platform::cancelled);
+            let impact = scan.finish(|| whatdid_platform::interrupt_exit_code().is_some());
             BenchFilesRun {
                 added: impact.added,
                 modified: impact.modified,
@@ -68,6 +79,7 @@ pub fn execute(
                 scan_errors: impact.scan_errors,
             }
         });
+        check_interrupt()?;
         if r.exit_code == 0 {
             succeeded += 1;
         } else {

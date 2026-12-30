@@ -130,9 +130,9 @@ fn render_header(snap: &LiveSnapshot<'_>, view: &LiveView, width: usize) -> Vec<
         }
     }
     let hints = if view.ascii {
-        "Space pause | j/k scroll | q quit"
+        "Space pause | j/k scroll | q detach"
     } else {
-        "Space pause · j/k scroll · q quit"
+        "Space pause · j/k scroll · q detach"
     };
     let tab_line = if tab_plain.width() + hints.width() + 2 <= width {
         let gap = width - tab_plain.width() - hints.width();

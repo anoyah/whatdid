@@ -1,4 +1,16 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+
+// Keep the first interrupt across sequential children, even if a child handles it.
+static INTERRUPT: AtomicI32 = AtomicI32::new(0);
+
+fn record_interrupt(code: i32) {
+    let _ = INTERRUPT.compare_exchange(0, code, Ordering::Relaxed, Ordering::Relaxed);
+}
+
+pub fn interrupt_exit_code() -> Option<i32> {
+    let code = INTERRUPT.load(Ordering::Relaxed);
+    (code != 0).then_some(code)
+}
 
 // Single-use wrapper. Once the child has exited, interrupts can stop
 // post-processing without replacing the child's exit status.

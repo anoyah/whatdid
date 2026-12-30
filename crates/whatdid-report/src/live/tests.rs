@@ -108,6 +108,10 @@ fn overview_renders_charts_tree_and_events() {
     };
     let frame = render_frame(&snap, &view, 90, 24);
     assert!(frame.contains("LIVE"), "{frame}");
+    for ascii in [false, true] {
+        let header = render_header(&snap, &LiveView { ascii, ..view }, 80);
+        assert!(header[1].contains("q detach"));
+    }
     assert!(frame.contains("CPU"), "{frame}");
     assert!(frame.contains("RSS"), "{frame}");
     assert!(frame.contains("Read/s"), "{frame}");

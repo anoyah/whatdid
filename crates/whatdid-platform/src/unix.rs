@@ -26,9 +26,10 @@ pub fn install_handlers() -> io::Result<()> {
         nix::sys::signal::signal(Signal::SIGCHLD, nix::sys::signal::SigHandler::SigDfl)?;
     }
     for sig in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
-        // SAFETY: callback only accesses a lock-free atomic and async-signal-safe kill.
+        // SAFETY: callback only uses lock-free atomics and async-signal-safe kill.
         unsafe {
             signal_hook_registry::register_sigaction(sig, move |info| {
+                crate::record_interrupt(128 + sig);
                 if crate::cancel_post_run() {
                     return;
                 }
