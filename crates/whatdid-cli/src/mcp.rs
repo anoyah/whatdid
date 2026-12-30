@@ -134,7 +134,7 @@ fn tool_definitions() -> Value {
         "annotations": ro,
         "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {"compact":{"type":"boolean","description":"Return counts only, omitting paths and per-file details."}},
             "additionalProperties": false
         }
     })];
@@ -146,6 +146,18 @@ fn tool_definitions() -> Value {
 #[cfg(feature = "history")]
 fn history_tool_definitions(ro: &Value) -> Vec<Value> {
     let val = json!([
+        {
+            "name":"whatdid_development_report",
+            "description":"Summarize a session or baseline. Prefer compact=true for counts and measured totals. Current Git counts do not establish attribution.",
+            "annotations":ro,
+            "inputSchema":{"type":"object","properties":{"session":{"type":"string"},"baseline_id":{"type":"integer","minimum":1},"compact":{"type":"boolean"}},"oneOf":[{"required":["session"]},{"required":["baseline_id"]}],"additionalProperties":false}
+        },
+        {
+            "name":"whatdid_ai_sessions",
+            "description":"List recent AI conversations under the configured root, or inspect a session's last 100 tool calls and checkpoint IDs. Hook intervals are not process durations.",
+            "annotations":ro,
+            "inputSchema":{"type":"object","properties":{"session":{"type":"string"}},"additionalProperties":false}
+        },
         {
             "name": "whatdid_history_list",
             "description": "Query recorded command runs from local SQLite history (read-only; never exposes arguments or environment).",
@@ -237,7 +249,13 @@ fn history_tool_definitions(ro: &Value) -> Vec<Value> {
 
 fn call_tool(name: &str, args: &Value, root: &Path, explicit_db: Option<&Path>) -> Value {
     if name == "whatdid_session_summary" {
+        let compact = match args.get("compact") {
+            Some(Value::Bool(value)) => *value,
+            None => false,
+            _ => return tool_err("compact must be a boolean".to_owned()),
+        };
         return match whatdid_session::summarize_git(root) {
+            Ok(summary) if compact => tool_ok(whatdid_report::ai::session(&summary).to_string()),
             Ok(summary) => match whatdid_report::session::json(&summary) {
                 Ok(text) => tool_ok(text),
                 Err(e) => tool_err(format!("serialization error: {e}")),
@@ -247,6 +265,44 @@ fn call_tool(name: &str, args: &Value, root: &Path, explicit_db: Option<&Path>) 
     }
     #[cfg(feature = "history")]
     {
+        if name == "whatdid_development_report" {
+            let compact = match args.get("compact") {
+                Some(Value::Bool(b)) => *b,
+                None => false,
+                _ => return tool_err("compact must be a boolean"),
+            };
+            let (session, baseline) = match (args.get("session"), args.get("baseline_id")) {
+                (Some(Value::String(s)), None) if !s.is_empty() => (Some(s.as_str()), None),
+                (None, Some(v)) if v.as_i64().is_some_and(|n| n > 0) => (None, v.as_i64()),
+                _ => return tool_err("provide either session or a positive baseline_id"),
+            };
+            return match open_store(explicit_db).and_then(|store| {
+                crate::track::development(&store, root, session, baseline, compact)
+                    .map_err(|e| e.to_string())
+            }) {
+                Ok(report) if compact => {
+                    tool_ok(whatdid_report::development::compact(&report).to_string())
+                }
+                Ok(report) => match serde_json::to_string(&report) {
+                    Ok(text) => tool_ok(text),
+                    Err(e) => tool_err(e.to_string()),
+                },
+                Err(e) => tool_err(e),
+            };
+        }
+        if name == "whatdid_ai_sessions" {
+            let session = match args.get("session") {
+                Some(Value::String(s)) => Some(s.as_str()),
+                None => None,
+                _ => return tool_err("session must be a string"),
+            };
+            return match open_store(explicit_db).and_then(|store| {
+                crate::track::query(&store, root, session).map_err(|e| e.to_string())
+            }) {
+                Ok(val) => tool_ok(val.to_string()),
+                Err(e) => tool_err(e),
+            };
+        }
         call_history_tool(name, args, explicit_db)
     }
     #[cfg(not(feature = "history"))]
@@ -416,7 +472,7 @@ fn open_store(explicit_db: Option<&Path>) -> Result<HistoryStore, String> {
             path.display()
         ));
     }
-    HistoryStore::open(&path).map_err(|e| e.to_string())
+    HistoryStore::read_only(&path).map_err(|e| e.to_string())
 }
 
 #[cfg(feature = "history")]

@@ -203,7 +203,7 @@ fn record_query_compare_trends_stats_and_privacy() {
     assert_eq!(stats_out.status.code(), Some(0));
     let s_val: Value = serde_json::from_slice(&stats_out.stdout).unwrap();
     assert_eq!(s_val["total_runs"], 3);
-    assert_eq!(s_val["schema_version"], 1);
+    assert_eq!(s_val["schema_version"], 2);
 
     // --prune --keep-last 2
     let prune_out = bin()

@@ -1,5 +1,124 @@
 use serde::Serialize;
 
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+pub struct GitCounts {
+    pub files_changed: u64,
+    pub lines_added: u64,
+    pub lines_removed: u64,
+    pub unknown_line_counts: u64,
+    pub git: Option<GitCoverage>,
+}
+
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+pub struct GitCoverage {
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CheckpointSnapshot {
+    pub run_id: i64,
+    pub counts: Option<GitCounts>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct GitCountDelta {
+    pub files_changed: i128,
+    pub lines_added: i128,
+    pub lines_removed: i128,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct ResourceTotals {
+    pub runs: usize,
+    pub failed: usize,
+    pub elapsed_ns: Option<u128>,
+    pub cpu_ns: Option<u128>,
+    pub cpu_runs: usize,
+    pub peak_memory_bytes: Option<u64>,
+    pub memory_runs: usize,
+    pub read_bytes: Option<u128>,
+    pub read_runs: usize,
+    pub write_bytes: Option<u128>,
+    pub write_runs: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PerformancePair {
+    pub baseline_id: i64,
+    pub run_id: i64,
+    pub program: Option<String>,
+    pub metrics: Vec<MetricDelta>,
+}
+
+/// Project-wide observations reported by RTK, independent of whatdid runs.
+#[derive(Debug, Serialize, serde::Deserialize)]
+pub struct RtkGain {
+    pub total_commands: u64,
+    pub total_input: u64,
+    pub total_output: u64,
+    pub total_saved: i64,
+    pub avg_savings_pct: f64,
+    pub oversized_excluded: Option<u64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", content = "summary", rename_all = "snake_case")]
+pub enum RtkProject {
+    Available(RtkGain),
+    NotFound,
+    Unavailable,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct DevelopmentReport {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rtk_project: Option<RtkProject>,
+    pub session: Option<String>,
+    pub baseline_id: Option<i64>,
+    pub commands: Option<AgentSession>,
+    pub top_programs: Vec<(String, i64)>,
+    pub first_checkpoint: Option<CheckpointSnapshot>,
+    pub last_checkpoint: Option<CheckpointSnapshot>,
+    pub checkpoint_count_delta: Option<GitCountDelta>,
+    pub current_worktree: Option<GitCounts>,
+    pub resources: ResourceTotals,
+    pub compared: usize,
+    pub faster: usize,
+    pub slower: usize,
+    pub skipped_pairs: usize,
+    pub recent_pairs: Vec<PerformancePair>,
+}
+
+/// One client tool invocation. Hook timestamps are not process measurements.
+#[derive(Debug, Serialize)]
+pub struct ToolEvent {
+    pub session: String,
+    pub client: String,
+    pub program: Option<String>,
+    pub pre_ms: Option<i64>,
+    pub post_ms: Option<i64>,
+    pub exit_code: Option<i32>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ProjectSession {
+    pub project: String,
+    #[serde(flatten)]
+    pub summary: AgentSession,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AgentSession {
+    pub session: String,
+    pub client: String,
+    pub first_seen_ms: i64,
+    pub last_seen_ms: i64,
+    pub calls: i64,
+    pub paired: i64,
+    pub known_exits: i64,
+    pub failed: i64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RunSource {

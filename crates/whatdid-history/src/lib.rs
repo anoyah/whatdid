@@ -10,7 +10,9 @@ use whatdid_core::history::{
     RetentionPolicy, RunComparison, RunSource, SeriesStats, StatusFilter, TrendPoint, TrendReport,
 };
 
-pub const SCHEMA_VERSION: u32 = 1;
+mod development;
+mod tracking;
+pub const SCHEMA_VERSION: u32 = 2;
 const MAX_LABEL_CHARS: usize = 128;
 
 #[derive(Debug, thiserror::Error)]
@@ -338,6 +340,7 @@ impl HistoryStore {
                 CREATE INDEX IF NOT EXISTS idx_runs_tag         ON runs(tag, recorded_at_ms DESC, id DESC);
                 CREATE INDEX IF NOT EXISTS idx_runs_exit_code   ON runs(exit_code);",
             )?;
+            self.conn.execute_batch(tracking::SCHEMA)?;
             self.conn
                 .pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
@@ -655,7 +658,9 @@ impl HistoryStore {
             newest_recorded_at_ms: newest,
             distinct_programs: distinct_programs.max(0) as usize,
             distinct_tags: distinct_tags.max(0) as usize,
-            schema_version: SCHEMA_VERSION,
+            schema_version: self
+                .conn
+                .pragma_query_value(None, "user_version", |row| row.get(0))?,
         })
     }
 
@@ -728,7 +733,10 @@ impl HistoryStore {
 
     /// Delete all recorded runs and reclaim space.
     pub fn clear(&self) -> Result<PruneResult> {
-        let deleted = self.conn.execute("DELETE FROM runs", [])?;
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM tool_events", [])?;
+        let deleted = tx.execute("DELETE FROM runs", [])?;
+        tx.commit()?;
         let vacuumed = if self.path.is_some() {
             self.conn.execute_batch("VACUUM;").is_ok()
         } else {

@@ -3,8 +3,11 @@ mod completions;
 mod history;
 #[cfg(feature = "history")]
 mod history_tui;
+mod init;
 mod live;
 mod mcp;
+#[cfg(feature = "history")]
+mod track;
 
 use clap::{CommandFactory, Parser, ValueEnum};
 use std::{
@@ -34,12 +37,16 @@ impl From<CliStatus> for StatusFilter {
 #[command(
     name = "whatdid",
     version,
-    about = "DevTools for your terminal. Understand what happens when you run a command."
+    about = "DevTools for your terminal. Understand what happens when you run a command.",
+    after_help = "Register read-only MCP: whatdid init <codex|antigravity> [--root DIR] [--config PATH]\nAI sessions and performance checkpoints (history builds): whatdid track --help"
 )]
 struct Args {
     /// Reserve stdout for JSON and send both child streams to stderr
     #[arg(long)]
     json: bool,
+    /// Emit compact JSON for a command or --session, routing child output to stderr
+    #[arg(long, conflicts_with_all = ["json","markdown","live","watch","mcp","bench","schema","completions","history","history_show","compare","trends","history_stats","prune","delete","clear_history"])]
+    ai: bool,
     /// Also save a standalone offline report to a new file
     #[arg(long, value_name = "PATH")]
     html: Option<PathBuf>,
@@ -344,7 +351,9 @@ fn execute(args: Args) -> anyhow::Result<i32> {
                 return Ok(2);
             }
         };
-        let out = if args.json {
+        let out = if args.ai {
+            writeln!(io::stdout(), "{}", whatdid_report::ai::session(&summary))
+        } else if args.json {
             writeln!(io::stdout(), "{}", whatdid_report::session::json(&summary)?)
         } else {
             let tty =
@@ -439,7 +448,7 @@ fn execute(args: Args) -> anyhow::Result<i32> {
             whatdid_runner::run(
                 &args.command[0],
                 &args.command[1..],
-                args.json || args.markdown,
+                args.json || args.markdown || args.ai,
                 args.low_overhead,
                 args.processes || args.all,
             )
@@ -501,7 +510,9 @@ fn execute(args: Args) -> anyhow::Result<i32> {
     } else {
         None
     };
-    let result = if args.json {
+    let result = if args.ai {
+        writeln!(io::stdout(), "{}", whatdid_report::ai::run(&report))
+    } else if args.json {
         writeln!(io::stdout(), "{}", whatdid_report::json(&report)?)
     } else if args.markdown {
         writeln!(
@@ -555,7 +566,23 @@ fn parse_cli(mut argv: Vec<OsString>) -> Args {
 }
 
 fn main() {
-    let code = execute(parse_cli(std::env::args_os().collect())).unwrap_or_else(|e| {
+    let argv: Vec<_> = std::env::args_os().collect();
+    let result = if argv.get(1).is_some_and(|a| a == "track") {
+        #[cfg(feature = "history")]
+        {
+            track::run(argv.into_iter().skip(1))
+        }
+        #[cfg(not(feature = "history"))]
+        {
+            eprintln!("whatdid: track requires the history feature");
+            Ok(2)
+        }
+    } else if argv.get(1).is_some_and(|a| a == "init") {
+        init::install(argv.into_iter().skip(1)).map(|()| 0)
+    } else {
+        execute(parse_cli(argv))
+    };
+    let code = result.unwrap_or_else(|e| {
         let _ = writeln!(io::stderr(), "whatdid: {e}");
         125
     });

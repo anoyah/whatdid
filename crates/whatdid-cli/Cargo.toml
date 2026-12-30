@@ -15,10 +15,12 @@ path = "src/main.rs"
 
 [features]
 default = ["history"]
-history = ["dep:whatdid-history"]
+history = ["dep:whatdid-history","dep:blake3"]
 
 [dependencies]
 anyhow = "1"
+toml_edit = "0.25"
+blake3 = { version = "1", features = ["pure"], optional = true }
 clap = { version = "4", features = ["derive"] }
 whatdid-core.workspace = true
 whatdid-monitor = { path = "../whatdid-monitor" }

@@ -1,5 +1,7 @@
 use whatdid_core::{Report, Sample};
+pub mod ai;
 pub mod bench;
+pub mod development;
 mod files;
 pub mod history;
 pub mod history_tui;

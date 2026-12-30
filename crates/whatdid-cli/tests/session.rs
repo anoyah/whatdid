@@ -74,6 +74,15 @@ fn session_cli_outputs_human_and_json() {
     assert_eq!(val["lines_added"], 4);
     assert_eq!(val["lines_removed"], 1);
     assert_eq!(val["git"]["branch"], "main");
+    let compact = bin()
+        .args(["--session", "--ai", "--root"])
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    let summary: Value = serde_json::from_slice(&compact.stdout).unwrap();
+    assert_eq!(summary["files_changed"], 2);
+    assert!(summary.get("files").is_none());
+    assert!(compact.stdout.len() < json_out.stdout.len());
 }
 
 #[test]
@@ -144,6 +153,7 @@ fn mcp_stdio_readonly_protocol_and_tools() {
         json!({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"whatdid_regression_check","arguments":{"tag":"ci","max_regression_percent":500}}}),
         json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"no_such_tool","arguments":{}}}),
         json!({"jsonrpc":"2.0","id":12,"method":"unknown/method"}),
+        json!({"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"whatdid_session_summary","arguments":{"compact":true}}}),
     ];
 
     {
@@ -162,13 +172,12 @@ fn mcp_stdio_readonly_protocol_and_tools() {
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
 
-    // 12 ids + 1 parse error = 13 responses (notification emits none)
-    assert_eq!(lines.len(), 13);
+    assert_eq!(lines.len(), 14);
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "whatdid");
     assert_eq!(lines[1]["id"], 2);
 
     let tools = lines[2]["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 7);
+    assert_eq!(tools.len(), 9);
     assert!(
         tools
             .iter()
@@ -208,5 +217,9 @@ fn mcp_stdio_readonly_protocol_and_tools() {
 
     assert_eq!(lines[10]["result"]["isError"], true);
     assert_eq!(lines[11]["error"]["code"], -32601);
-    assert_eq!(lines[12]["error"]["code"], -32700);
+    let compact: Value =
+        serde_json::from_str(lines[12]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(compact["lines_added"], 4);
+    assert!(compact["git"].get("files").is_none());
+    assert_eq!(lines[13]["error"]["code"], -32700);
 }
