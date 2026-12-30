@@ -108,6 +108,7 @@ fn process_pipes_and_private_arguments() {
     assert_eq!(out.stdout, b"output");
     let text = String::from_utf8(out.stderr).unwrap();
     assert!(text.is_ascii() && !text.contains("private-arg"));
+    assert!(text.contains("\n\nProcesses") && text.contains("Process [PID]"));
     assert!(
         text.contains("Processes") && text.contains("sleep") && text.contains("Longest"),
         "{text}"

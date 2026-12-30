@@ -58,10 +58,13 @@ pub fn summary(r: &Report, width: usize, ascii: bool, color: bool) -> String {
         |s| format!("signal {s}"),
     );
     let heading = format!("{mark} whatdid  {status}");
-    let heading = if heading.chars().count() > width {
-        wrap(&status, width)
-    } else {
+    let compact = format!("{mark} {status}");
+    let heading = if heading.chars().count() <= width {
         heading
+    } else if compact.chars().count() <= width {
+        compact
+    } else {
+        wrap(&status, width)
     };
     let heading = if color {
         format!("\x1b[1;{}m{heading}\x1b[0m", if ok { 32 } else { 31 })
@@ -73,46 +76,62 @@ pub fn summary(r: &Report, width: usize, ascii: bool, color: bool) -> String {
         || "N/A".into(),
         |v| format!("{:.2} MiB", v as f64 / 1048576.),
     );
-    let fields = [
+    let mut fields = vec![
         ("Wall", duration(r.elapsed_ns)),
         ("User", cpu(r.usage.user_cpu_ns)),
         ("System", cpu(r.usage.system_cpu_ns)),
         ("Peak RSS", memory),
     ];
-    let mut output = format!("{heading}\n{}", metrics(&fields, width, ascii));
     let resources = &r.resources;
-    let mut extra = vec![(
+    fields.push((
         "Avg CPU",
         resources
             .average_cpu_percent
             .map_or_else(|| "N/A".into(), |v| format!("{v:.1}%")),
-    )];
+    ));
     if resources.io_source.is_some() {
         let partial = resources.io_elapsed_ns.is_some_and(|at| at < r.elapsed_ns);
-        extra.push((
+        fields.push((
             if partial { "~Read" } else { "Read" },
             bytes(resources.read_bytes),
         ));
-        extra.push((
+        fields.push((
             if partial { "~Write" } else { "Write" },
             bytes(resources.write_bytes),
         ));
     }
-    output.push('\n');
-    output.push_str(&metrics(&extra, width, ascii));
+    let mut output = format!("{heading}\n{}", resource_grid(&fields, width, ascii, color));
     let samples = &resources.samples;
     if samples.len() >= 2 && width >= 12 {
-        let mut plot = |label: &str, values: Vec<Option<f64>>, floor: f64| {
+        // Reserve the same space on every row so time buckets stay aligned.
+        let show_max = width >= 42;
+        let columns = (width - 9 - if show_max { 20 } else { 0 }).min(56);
+        let mut plot = |label: &str, values: Vec<Option<f64>>, floor: f64, code| {
             if values.iter().flatten().count() < 2 {
                 return;
             }
-            let line = sparkline(&values, (width - 9).min(56), ascii, floor);
-            output.push_str(&format!("\n{label:<9}{line}"));
+            let peak = values.iter().flatten().copied().fold(0.0, f64::max);
+            let value = match label {
+                "CPU" => format!("{peak:.1}%"),
+                "RSS" => bytes(Some(peak as u64)),
+                _ if peak < 1.0 => "<1 B/s".to_owned(),
+                _ if peak >= u64::MAX as f64 => format!("{peak:.2e} B/s"),
+                _ => format!("{}/s", bytes(Some(peak.round() as u64))),
+            };
+            let suffix = if show_max && value.len() <= 14 {
+                format!("  max {value}")
+            } else {
+                String::new()
+            };
+            let line = sparkline(&values, columns, ascii, floor);
+            let line = text::style(line, color, code);
+            output.push_str(&format!("\n{label:<9}{line}{suffix}"));
         };
         plot(
             "CPU",
             samples.iter().map(|p| p.cpu_percent).collect(),
             100.0,
+            36,
         );
         plot(
             "RSS",
@@ -121,20 +140,21 @@ pub fn summary(r: &Report, width: usize, ascii: bool, color: bool) -> String {
                 .map(|p| p.rss_bytes.map(|v| v as f64))
                 .collect(),
             0.0,
+            35,
         );
         for (label, read) in [("Read/s", true), ("Write/s", false)] {
             let values = rates(samples, read);
             if values.iter().flatten().any(|v| *v > 0.0) {
-                plot(label, values, 0.0);
+                plot(label, values, 0.0, if read { 34 } else { 33 });
             }
         }
     }
     if let Some(tree) = &r.processes {
-        output.push('\n');
+        output.push_str("\n\n");
         output.push_str(&timeline::render(tree, r.elapsed_ns, width, ascii, color));
     }
     if let Some(impact) = &r.files {
-        output.push('\n');
+        output.push_str("\n\n");
         output.push_str(&files::render(impact, width, ascii, color));
     }
     output
@@ -195,6 +215,53 @@ fn sparkline(values: &[Option<f64>], columns: usize, ascii: bool, floor: f64) ->
         .collect()
 }
 
+fn resource_grid(fields: &[(&str, String)], width: usize, ascii: bool, color: bool) -> String {
+    // Measure plain ASCII cells before applying terminal styles.
+    let sep = if ascii { "  |  " } else { "  ·  " };
+    // Keep CPU times and I/O totals paired at intermediate widths.
+    let [wall, user, system, rss, cpu, io @ ..] = fields else {
+        return metrics(fields, width, ascii);
+    };
+    let wide = [wall, user, system, rss];
+    let primary = [wall, cpu, rss];
+    let times = [user, system];
+    let compact = [wall, rss];
+    let avg = [cpu];
+    let totals = io.iter().collect::<Vec<_>>();
+    let extra = fields[4..].iter().collect::<Vec<_>>();
+    for rows in [
+        &[&wide[..], &extra][..],
+        &[&primary[..], &times, &totals],
+        &[&compact[..], &times, &avg, &totals],
+    ] {
+        let columns = rows[0].len();
+        let mut sizes = [0; 4];
+        for row in rows {
+            for (i, (key, value)) in row.iter().enumerate() {
+                sizes[i] = sizes[i].max(key.len() + 1 + value.len());
+            }
+        }
+        if sizes.iter().sum::<usize>() + 5 * (columns - 1) > width {
+            continue;
+        }
+        let mut lines = Vec::new();
+        for row in rows.iter().filter(|row| !row.is_empty()) {
+            let mut line = String::new();
+            for (i, (key, value)) in row.iter().enumerate() {
+                if i > 0 {
+                    line.push_str(&text::style(sep.into(), color, 2));
+                }
+                line.push_str(key);
+                line.push_str(&" ".repeat(sizes[i] - key.len() - value.len()));
+                line.push_str(&text::style(value.clone(), color, 1));
+            }
+            lines.push(line);
+        }
+        return lines.join("\n");
+    }
+    metrics(fields, width, ascii)
+}
+
 fn metrics(fields: &[(&str, String)], width: usize, ascii: bool) -> String {
     let sep = if ascii { "  |  " } else { "  ·  " };
     let row = fields
@@ -242,9 +309,12 @@ mod tests {
     #[test]
     fn wide_snapshot() {
         assert_eq!(
-            summary(&sample(), 100, false, true),
-            "\x1b[1;32m✓ whatdid  exit 0\x1b[0m\nWall 12.50 ms  ·  User 2.0 us  ·  System N/A  ·  Peak RSS 1.50 MiB\nAvg CPU N/A"
+            summary(&sample(), 100, false, false),
+            "✓ whatdid  exit 0\nWall 12.50 ms  ·  User 2.0 us  ·  System N/A  ·  Peak RSS 1.50 MiB\nAvg CPU   N/A"
         );
+        let styled = summary(&sample(), 100, false, true);
+        assert!(styled.starts_with("\x1b[1;32m✓ whatdid  exit 0\x1b[0m"));
+        assert!(styled.contains("Wall \x1b[1m12.50 ms\x1b[0m"));
     }
     #[test]
     fn narrow_snapshot() {
@@ -253,8 +323,9 @@ mod tests {
         r.signal = Some(2);
         assert_eq!(
             summary(&r, 32, true, false),
-            "FAIL whatdid  signal 2\nWall      12.50 ms\nUser      2.0 us\nSystem    N/A\nPeak RSS  1.50 MiB\nAvg CPU N/A"
+            "FAIL whatdid  signal 2\nWall      12.50 ms\nUser      2.0 us\nSystem    N/A\nPeak RSS  1.50 MiB\nAvg CPU   N/A"
         );
+        assert!(summary(&r, 16, true, false).starts_with("FAIL signal 2\n"));
     }
     #[test]
     fn fits_tiny_terminals() {
@@ -277,7 +348,7 @@ mod tests {
     fn compact_snapshot() {
         assert_eq!(
             summary(&sample(), 16, true, false),
-            "exit 0\nWall 12.50 ms\nUser      2.0 us\nSystem    N/A\nPeak RSS\n1.50 MiB\nAvg CPU N/A"
+            "OK exit 0\nWall 12.50 ms\nUser      2.0 us\nSystem    N/A\nPeak RSS\n1.50 MiB\nAvg CPU   N/A"
         );
     }
     #[test]
@@ -301,7 +372,20 @@ mod tests {
             });
         }
         let text = summary(&r, 100, false, false);
-        assert!(text.ends_with("Avg CPU 50.0%  ·  Read N/A  ·  Write 2.00 KiB\nCPU      ▁▅█\nRSS      ▃▆█\nWrite/s  ▁██"),"{text}");
+        assert!(text.ends_with("Avg CPU 50.0%  ·  Read    N/A  ·  Write 2.00 KiB\nCPU      ▁▅█  max 100.0%\nRSS      ▃▆█  max 3.00 KiB\nWrite/s  ▁██  max 1.00 KiB/s"),"{text}");
+        assert!(summary(&r, 80, false, true).contains("\x1b[36m▁▅█\x1b[0m"));
+        for width in [40, 60, 80] {
+            let grid = summary(&r, width, true, false);
+            assert!(
+                grid.lines()
+                    .any(|l| l.contains("Read") && l.contains("Write")),
+                "{grid}"
+            );
+        }
+        assert!(!summary(&r, 41, false, false).contains("max "));
+        r.resources.samples[2].cpu_percent = Some(20.0);
+        r.resources.samples = r.resources.samples.repeat(50);
+        assert!(summary(&r, 42, false, false).contains("max 50.0%"));
         for width in 1..=100 {
             let ascii = summary(&r, width, true, false);
             assert!(ascii.is_ascii());

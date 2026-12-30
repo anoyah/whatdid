@@ -99,6 +99,7 @@ fn human_folding_does_not_affect_json_or_pipes() {
     assert!(out.status.success());
     assert_eq!(out.stdout, b"body");
     let text = String::from_utf8(out.stderr).unwrap();
+    assert!(text.contains("\n\nFiles  "));
     assert!(
         text.contains("> out/ (7 files)") && text.contains("+14 B"),
         "{text}"

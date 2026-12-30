@@ -29,12 +29,14 @@ fn timing(p: &ProcessSpan) -> String {
 pub fn render(t: &Timeline, elapsed: u128, width: usize, ascii: bool, color: bool) -> String {
     let width = width.clamp(1, 100);
     let mut lines = vec![];
-    let title = format!(
-        "Processes  {} observed  /  {} concurrent (sampled)",
-        t.spans.len(),
-        t.peak_concurrent
-            .map_or_else(|| "N/A".into(), |n| n.to_string())
-    );
+    let peak = t
+        .peak_concurrent
+        .map_or_else(|| "N/A".into(), |n| n.to_string());
+    let count = t.spans.len();
+    let mut title = format!("Processes  {count} observed  /  {peak} concurrent (sampled)");
+    if title.len() > width {
+        title = format!("Processes  {count} seen  /  sampled peak {peak}");
+    }
     lines.push(style(super::wrap(&title, width), color, 1));
     if t.truncated || t.incomplete_scans > 0 || t.scans == 0 {
         let msg = if t.truncated {
@@ -58,7 +60,16 @@ pub fn render(t: &Timeline, elapsed: u128, width: usize, ascii: bool, color: boo
         fields.push(("Read", bytes(t.read_bytes)));
         fields.push(("Write", bytes(t.write_bytes)));
     }
-    lines.push(metrics(&fields, width, ascii));
+    let totals = metrics(&fields, width, ascii);
+    if fields.len() == 4 && totals.lines().count() > 2 {
+        lines.push(metrics(&fields[..2], width, ascii));
+        lines.push(metrics(&fields[2..], width, ascii));
+    } else {
+        lines.push(totals);
+    }
+    if t.spans.is_empty() {
+        return lines.join("\n");
+    }
 
     let mut children = vec![vec![]; t.spans.len()];
     for p in &t.spans {
@@ -67,6 +78,29 @@ pub fn render(t: &Timeline, elapsed: u128, width: usize, ascii: bool, color: boo
         }
     }
     let time_width = t.spans.iter().map(|p| timing(p).len()).max().unwrap_or(0);
+    let room = width.saturating_sub(time_width + 2);
+    let graph = if room >= 26 {
+        (room / 2).min(room - 16).min(48)
+    } else {
+        0
+    };
+    let label_width = room - graph;
+    if graph > 0 {
+        let end = duration(elapsed);
+        let axis = if graph >= end.len() + 3 {
+            format!("0{:>right$}", end, right = graph - 1)
+        } else {
+            format!("{:<graph$}", "Timeline")
+        };
+        lines.push(style(
+            format!(
+                "{:<label_width$} {axis} {:>time_width$}",
+                "Process [PID]", "Span"
+            ),
+            color,
+            2,
+        ));
+    }
     let mut pending = vec![(0, String::new(), true)];
     let mut shown = 0;
     while let Some((id, prefix, last)) = pending.pop() {
@@ -84,7 +118,6 @@ pub fn render(t: &Timeline, elapsed: u128, width: usize, ascii: bool, color: boo
         let name = safe(&p.name, ascii);
         let label = format!("{prefix}{arm}{name} [{}]", p.pid);
         let time = timing(p);
-        let room = width.saturating_sub(time_width + 2);
         let line = if room < 8 {
             format!(
                 "{}\n{}",
@@ -92,9 +125,19 @@ pub fn render(t: &Timeline, elapsed: u128, width: usize, ascii: bool, color: boo
                 fit(&time, width, ascii)
             )
         } else {
-            let graph = if room >= 27 { (room / 2).min(48) } else { 0 };
-            let label_width = room - graph;
-            let label = fit(&label, label_width, ascii);
+            let pid = format!(" [{}]", p.pid);
+            let label = if label.width() > label_width && label_width >= pid.len() + 2 {
+                format!(
+                    "{}{pid}",
+                    fit(
+                        &format!("{prefix}{arm}{name}"),
+                        label_width - pid.len(),
+                        ascii
+                    )
+                )
+            } else {
+                fit(&label, label_width, ascii)
+            };
             let space = " ".repeat(label_width.saturating_sub(label.width()) + 1);
             let bar = if graph > 0 {
                 style(
@@ -143,7 +186,7 @@ pub fn render(t: &Timeline, elapsed: u128, width: usize, ascii: bool, color: boo
             .collect::<Vec<_>>();
         let ranking = format!("Longest  {}", longest.join("  /  "));
         if ranking.width() <= width {
-            lines.push(ranking);
+            lines.push(style(ranking, color, 36));
         } else {
             lines.push(fit("Longest children", width, ascii));
             for (i, item) in longest.iter().enumerate() {
@@ -192,6 +235,12 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(bars, ["━━━━━━━━", "··━━━━━━", "····━━━━"]);
         let text = render(&t, 4_000_000, 64, true, false);
+        let axis = text
+            .lines()
+            .find(|l| l.starts_with("Process [PID]"))
+            .unwrap();
+        assert!(axis.contains("4.00 ms") && axis.ends_with("Span"));
+        assert_eq!(axis.len(), 64);
         assert!(
             text.contains("|- p1 [11]") && text.contains("`- p2 [12]"),
             "{text}"
@@ -202,6 +251,22 @@ mod tests {
         assert!(rows.iter().all(|line| line.len() == 64));
         assert!(rows[1].find('#') < rows[2].find('#'));
     }
+    #[test]
+    fn compact_rows_keep_distinct_pids() {
+        let mut t = sample();
+        for span in &mut t.spans {
+            span.name = "long-running-worker".into();
+        }
+        let text = render(&t, 4_000_000, 40, true, false);
+        for pid in [10, 11, 12] {
+            assert!(
+                text.lines()
+                    .any(|l| l.contains('#') && l.contains(&format!("[{pid}]")))
+            );
+        }
+        assert!(render(&Timeline::default(), 0, 40, true, false).contains("No process samples"));
+    }
+
     #[test]
     fn narrow_and_untrusted_names() {
         let mut t = sample();

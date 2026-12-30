@@ -1,6 +1,6 @@
 use super::text::{fit, safe, style};
 use std::collections::BTreeMap;
-use unicode_width::UnicodeWidthStr;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use whatdid_core::{ChangeKind, FileChange, FileImpact};
 
 fn delta(n: i128) -> String {
@@ -15,21 +15,72 @@ fn delta(n: i128) -> String {
     }
 }
 
-fn row(label: &str, n: i128, width: usize, ascii: bool) -> String {
-    let size = delta(n);
-    if width < size.len() + 10 {
-        return fit(label, width, ascii);
+// Keep the basename or extension visible when a shared directory prefix is long.
+fn path_label(path: &str, width: usize, ascii: bool) -> String {
+    if path.width() <= width || width < 5 {
+        return fit(path, width, ascii);
     }
-    let room = width - size.len() - 2;
-    let name = fit(label, room, ascii);
-    format!(
-        "{name}{}{size}",
-        " ".repeat(room.saturating_sub(name.width()) + 2)
-    )
+    let marker = if ascii { "..." } else { "…" };
+    let budget = width - marker.width();
+    let mut remaining =
+        budget.min((budget * 2 / 3).max(path.rsplit('/').next().unwrap_or("").width()));
+    let mut start = path.len();
+    for (index, ch) in path.char_indices().rev() {
+        let Some(left) = remaining.checked_sub(ch.width().unwrap_or(0)) else {
+            break;
+        };
+        remaining = left;
+        start = index;
+    }
+    // Prefer whole directory components on either side of the omission.
+    if let Some(offset) = path[start..].find('/') {
+        start += offset;
+    }
+    let tail = &path[start..];
+    let mut head = String::new();
+    let mut room = budget.saturating_sub(tail.width());
+    for ch in path[..start].chars() {
+        let Some(left) = room.checked_sub(ch.width().unwrap_or(0)) else {
+            break;
+        };
+        room = left;
+        head.push(ch);
+    }
+    if tail.starts_with('/')
+        && let Some(end) = head.rfind('/')
+    {
+        head.truncate(end + 1);
+    }
+    fit(&format!("{head}{marker}{tail}"), width, ascii)
+}
+
+fn row(
+    mark: &str,
+    label: &str,
+    n: i128,
+    width: usize,
+    ascii: bool,
+    color: bool,
+    code: u8,
+) -> String {
+    let size = delta(n);
+    if width < 4 {
+        return fit(&format!("{mark} {label}"), width, ascii);
+    }
+    let show_size = width >= size.len() + 8;
+    let room = width - 2 - if show_size { size.len() + 2 } else { 0 };
+    let name = path_label(label, room, ascii);
+    let mark = style(mark.into(), color, code);
+    if !show_size {
+        return format!("{mark} {name}");
+    }
+    let gap = " ".repeat(room.saturating_sub(name.width()) + 2);
+    let size = style(size, color, code);
+    format!("{mark} {name}{gap}{size}")
 }
 
 pub fn render(files: &FileImpact, width: usize, ascii: bool, color: bool) -> String {
-    let width = width.clamp(1, 96);
+    let width = width.clamp(1, 100);
     let sep = if ascii { " | " } else { "  ·  " };
     let header = format!("Files  {}", safe(&files.root, ascii));
     let counts = format!(
@@ -41,10 +92,27 @@ pub fn render(files: &FileImpact, width: usize, ascii: bool, color: bool) -> Str
         delta(files.delta_bytes)
     );
     let mut lines = Vec::new();
-    if header.width() + sep.width() + counts.width() <= width {
+    let detailed = format!(
+        "+{} added  ~{} modified  -{} deleted{sep}net {}",
+        files.added,
+        files.modified,
+        files.deleted,
+        delta(files.delta_bytes)
+    );
+    if header.width() + sep.width() + detailed.width() <= width {
+        lines.push(style(format!("{header}{sep}{detailed}"), color, 1));
+    } else if header.width() + sep.width() + counts.width() <= width {
         lines.push(style(format!("{header}{sep}{counts}"), color, 1));
     } else {
-        lines.push(style(fit(&header, width, ascii), color, 1));
+        let header = if width >= 12 {
+            format!(
+                "Files  {}",
+                path_label(&safe(&files.root, ascii), width - 7, ascii)
+            )
+        } else {
+            fit(&header, width, ascii)
+        };
+        lines.push(style(header, color, 1));
         lines.push(super::wrap(&counts.replace('·', "|"), width));
     }
     if let Some(n @ 1..) = files.dropped_events {
@@ -80,12 +148,15 @@ pub fn render(files: &FileImpact, width: usize, ascii: bool, color: bool) -> Str
                 continue;
             }
             let icon = if ascii { ">" } else { "▸" };
-            let name = format!("{icon} {}/ ({} files)", safe(dir, ascii), items.len());
+            let name = format!("{}/ ({} files)", safe(dir, ascii), items.len());
             lines.push(row(
+                icon,
                 &name,
                 items.iter().map(|c| c.delta_bytes).sum(),
                 width,
                 ascii,
+                color,
+                36,
             ));
             rows += 1;
             continue;
@@ -100,8 +171,15 @@ pub fn render(files: &FileImpact, width: usize, ascii: bool, color: bool) -> Str
                 ChangeKind::Modified => ("~", 33),
                 ChangeKind::Deleted => ("-", 31),
             };
-            let label = format!("{mark} {}", safe(&c.path, ascii));
-            lines.push(style(row(&label, c.delta_bytes, width, ascii), color, code));
+            lines.push(row(
+                mark,
+                &safe(&c.path, ascii),
+                c.delta_bytes,
+                width,
+                ascii,
+                color,
+                code,
+            ));
             rows += 1;
             if let Some(reason) = c.diff_omitted {
                 lines.push(fit(&format!("  [diff skipped: {reason}]"), width, ascii));
@@ -166,6 +244,20 @@ mod tests {
             render(&example(), 32, true, false),
             "Files  . | +0  ~1  -0 | +1 B\n~ note                      +1 B\n  -a\n  +ab"
         );
+    }
+
+    #[test]
+    fn long_paths_keep_the_filename_and_delta() {
+        let mut f = example();
+        f.changes[0].path = "src/really-long-directory-name/nested/report.json".into();
+        let text = render(&f, 40, false, false);
+        let line = text.lines().nth(1).unwrap();
+        assert!(line.starts_with("~ src/…/nested/report.json"), "{line}");
+        assert!(line.ends_with("+1 B"));
+        assert_eq!(line.width(), 40);
+        let wide = render(&f, 80, true, false);
+        assert!(wide.contains("+0 added  ~1 modified  -0 deleted | net +1 B"));
+        assert!(render(&f, 32, true, false).contains("report.json"));
     }
 
     #[test]

@@ -298,6 +298,8 @@ fn stdout_pipeline() {
     assert_eq!(String::from_utf8(out.stdout).unwrap().trim(), "hello");
     let summary = String::from_utf8(out.stderr).unwrap();
     assert!(summary.is_ascii() && !summary.contains('\x1b') && summary.contains("Peak RSS"));
+    assert!(summary.starts_with("OK whatdid  exit 0\nWall"));
+    assert!(summary.lines().any(|line| line.contains("  |  User")));
 }
 
 #[cfg(unix)]
