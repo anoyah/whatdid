@@ -2,6 +2,24 @@
 
 ## 1.4.0 — implemented locally, unreleased
 
+`track list --all` lists retained sessions across projects by hash. Default lists and MCP queries remain scoped to one project.
+
+RTK diagnostics now count shared hook paths once. On macOS, 142 workspace tests passed and the installed release reported one user hook and no duplicate in both the home directory and the project root.
+
+P3 adds optional RTK discovery, project-level savings and compact development reports. On macOS, 141 workspace tests and 51 lean CLI tests passed. Release checks used RTK 1.4.0, project gain JSON, a PATH without RTK, and simulated client events passed through the installed RTK Codex and Antigravity hook processors. Each client produced one paired whatdid call. Live client delivery, Windows and Linux remain unverified.
+
+P2 development reports cover retained conversations or baseline groups. Local macOS checks passed 139 workspace tests and 51 CLI tests without default features. Release smoke checks used a temporary Git repository, simulated Codex hook input and two measured Git commands. JSON and Markdown exports were inspected. Actual client delivery and Linux and Windows validation remain pending.
+
+P1 adds opt-in Codex and Antigravity hooks, conversation queries, and before/after runs. On macOS, the isolated default `make check` passed 137 tests, and the CLI without default features passed 51 plus strict Clippy. Release checks used a temporary repository. Tests exercised both clients' JSON payloads, migration from schema 1, Git changes between measurements and a read-only MCP query. Client delivery, Windows and Linux remain unverified.
+
+AI integration P0 includes local stdio registration and bounded command and session summaries. On macOS, `make check` passed 132 tests and the CLI without default features passed 51. Release smoke checks covered temporary client configurations, a recorded command and compact MCP output. Actual client reload and cross-platform validation remain outstanding.
+
+Local 40- and 80-column pseudo-terminal checks used two overlapping sleep processes and a mix of added, modified and deleted files. The reports retained both PIDs and the nested filename. These changes affect terminal presentation only.
+
+The terminal resource summary now groups CPU times and I/O totals by available width. Local checks cover compact failure markers, sampled maxima, missing counters, ASCII output and colored pseudo-terminal output on macOS. JSON and sampling are unchanged.
+
+Local macOS UX review covered an isolated Cargo build, offline npm install, ten Cargo test iterations, pipeline output, exit 7, HTML structure and an 80-column live terminal. Ctrl+C previously allowed later iterations to run and could produce a successful summary. Process-group interrupt checks now return 130 without a partial report in both warmup and measurement. The earlier CI results below predate this change.
+
 Integrated opt-in filesystem impact observation into `--bench` (`--files`, `--root`, `--exclude`, `--no-gitignore`) with backward-compatible optional JSON fields (`files_delta_bytes`, `samples[].files`), terminal/Markdown rendering and draft release notes ([RELEASE_NOTES.md](RELEASE_NOTES.md)). Both default (125 tests) and lean `--no-default-features` (47 CLI tests) builds pass strict Clippy and test suites on Apple Silicon macOS.
 
 Offline Linux ARM64 Docker validation (`rust:1.100-bookworm`, `rustc 1.100.0`, `--network none`) passed all **129 tests across 28 suites** (default, including Linux-only `/proc` and non-UTF-8 path tests and bundled SQLite 3) and all **47 tests across 10 suites** (`--no-default-features`).
@@ -137,14 +155,12 @@ The single binary runs foreground commands, preserves OS arguments, streams and 
 
 ## Known limits and remaining work
 
-Resource scope differs by OS. Observation ends with the root command and does not clean up descendants. JSON redirects child stdout to stderr, which may change buffering or terminal detection. Keep the streams separate when parsing. Unix queues the first directed signal during launch after handler installation. Multiple signals during launch can coalesce. Windows preserves shared standard handles to protect stderr and JSON output. Native Windows pipe and console behavior still need runtime validation.
+Resource scope differs by OS. Observation ends with the root command and does not clean up descendants. JSON redirects child stdout to stderr, which may change buffering or terminal detection. Keep the streams separate when parsing. Unix queues the first directed signal during launch after handler installation. Multiple signals during launch can coalesce. Windows clears `HANDLE_FLAG_INHERIT` on original standard handles to prevent pipe leakage. Native interactive Windows console key input still requires runtime validation.
 
 Samples cover the launched process. CPU accounting at exit may include waited descendants. Short commands may have no samples. I/O may be unavailable or partial. Windows reports process transfer counts including non-disk I/O. Long runs use thinning and can miss brief spikes. See [CLI semantics](CLI.md#resource-measurements).
 
-Live TUI, history, AI session analysis, benchmarks and distribution remain on the [roadmap](../ROADMAP.md).
-
 ## Next
 
-Run Linux x86_64 and native Windows smoke tests, including early pipe closure, console interrupts and `--html` no-clobber persistence. Measure wrapper-only RSS and sustained overhead before making performance claims.
+Validate interactive Windows console input (`RawTerminal` keys in `--live` and `--history --tui`) on native hardware, characterize long-path trees and write-heavy tail latency across storage devices, and repeat sustained CPU/memory measurements under load.
 
-Run native Windows and Linux x86_64 validation (hosted CI) and complete the pre-release naming review before any public tag or package publication.
+Complete the pre-release naming review before any public tag or package publication.

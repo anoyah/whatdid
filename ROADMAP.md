@@ -4,6 +4,8 @@
 
 Resource Analysis explains cost. Filesystem Impact shows changes. Execution Timeline shows when processes ran. Visual Reports present evidence in the terminal, a standalone HTML file and a live TUI.
 
+- [x] AI tracking — List retained sessions across projects with `whatdid track list --all`.
+
 - [x] v0.1.0 — Execution, argv and streams, status, signals, elapsed and CPU time, peak memory, terminal and JSON reports
 - [x] v0.2.0 — CPU utilization, memory samples, OS I/O counters, Unicode and ASCII trends, adaptive sampling and low-overhead mode
 - [x] v0.3.0 — Filesystem Impact. Before/after snapshots, additions, changes, deletions, space deltas, file diffs, hashes, gitignore, exclusions, directory folding, scope and attribution limits
@@ -15,10 +17,21 @@ Resource Analysis explains cost. Filesystem Impact shows changes. Execution Time
 - [x] v0.8.0 — AI session file summaries, line changes, language breakdown, Git analysis, read-only MCP and Codex/Claude Code examples
 - [x] v0.9.0 — Benchmark and distribution. Repeated runs, warmup, mean, median, standard deviation, P95/P99, regression checks, Markdown, JSON Schema, completions, Homebrew, crates.io, Scoop, GitHub Releases and platform binaries
 - [x] v1.0.0 — Stable CLI and JSON, performance and platform validation, complete documentation, website and demos
+- [x] AI integration P0 — Codex and Antigravity registration, compact command and Git reports, optional compact MCP session summaries
+- [x] AI integration P1 — Project command hooks, conversation tracking and paired performance checkpoints with Git counts
+- [x] AI integration P2 — AI development reports by session or baseline, with terminal, Markdown, JSON and read-only MCP output
+- [x] AI integration P3 — Optional RTK diagnostics, compatible command hooks, project savings and compact development reports
+  - [x] Count shared user and project hook files once while detecting separate registrations
 
 Keep whatdid as the working name. Review naming and command and package conflicts before public release, including any proposed wd alias. Track adoption toward 10,000 GitHub stars separately from engineering milestones.
 
 ## Release checks
+
+- [x] Review overlapping process spans and long file paths in 40- and 80-column terminal summaries on macOS.
+
+- [x] Review terminal resource summaries at 40, 60, 80 and 100 columns on macOS.
+
+- [x] Verify Ctrl+C during benchmark warmup and measurement on macOS, including a child that exits successfully.
 
 - [x] Audit execution, signal handling, stream isolation and unsupported executable formats.
 - [x] Validate Apple Silicon resource units, terminal layouts and paired launch overhead.

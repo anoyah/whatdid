@@ -49,6 +49,7 @@ Missing measurements are always represented explicitly as `null`, never fabricat
 2. SQLite history (`--record`) is strictly opt-in and stores only executable basename (omitted with `--private`), optional user tag, exit status, resource metrics and aggregate counts.
 3. All MCP tools (`--mcp`) are strictly read-only (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) with zero network access.
 4. Standalone HTML reports contain zero JavaScript and zero external requests (`default-src 'none'`).
+5. Opt-in tracking adds opaque project, session and tool-call identifiers, client names, hook timestamps, optional program basenames and exit codes, checkpoint relationships and Git counts. See [tracking privacy and retention](AI.md).
 
 ## Pre-release naming note
 

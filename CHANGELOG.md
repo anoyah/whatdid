@@ -2,6 +2,24 @@
 
 ## 1.4.0 — Unreleased
 
+- Add `whatdid track list --all` to list retained AI sessions across projects from any directory, including the project hash.
+
+- Fix a false duplicate RTK hook warning when running `track rtk` in the Codex user's home directory.
+
+- Add optional RTK diagnostics and project savings in development reports. Recognized RTK hooks retain one call per invocation. Explicit wrapped checkpoints use separate program labels. Add compact development reports through `--ai` and MCP `compact: true`. Default output retains its previous fields.
+
+- Add `track report` and the read-only `whatdid_development_report` MCP tool. Summarize Git counts, command activity, measured resources and paired performance by conversation or baseline.
+
+- Add opt-in project hooks for Codex and Antigravity, automatic AI conversation tracking, read-only MCP session queries and measured before/after checkpoints. SQLite schema 2 upgrades existing run databases on writable open. Use `whatdid -- track ...` for an executable named track.
+
+- Add Codex and Antigravity MCP setup, compact command and session JSON (`--ai`) and optional MCP session counts (`compact: true`). A leading `init` now selects setup. Use `whatdid -- init ...` to wrap an executable named init.
+
+- Separate process and file sections, label the timeline axis and file totals, and retain PIDs and filename endings in compact terminal reports.
+
+- Align terminal resource metrics in responsive columns, preserve compact status markers and show sampled maxima beside color-coded trends when space permits.
+
+- Stop benchmark repetitions after an interrupt, including during warmup. Clarify the benchmark invocation in help and label the live dashboard's `q` action as detach.
+
 - Integrate opt-in filesystem impact observation (`--files`, `--root`, `--exclude`, `--no-gitignore`) into `--bench` so repeated runs no longer silently ignore file flags.
 - Add optional `files_delta_bytes` (`BenchmarkReport`) and `files` (`BenchRun`) fields with `skip_serializing_if = "Option::is_none"` to preserve full v1.0 JSON backward compatibility when file observation is disabled.
 - Render `File Δ` / `File dB` stats and last-run `+added ~modified -deleted` summary in terminal benchmark tables and `File Delta` in Markdown reports.

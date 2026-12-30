@@ -1,5 +1,11 @@
 # Architecture
 
+The CLI owns optional RTK discovery and fixed-argument probes. Only the typed numeric project summary reaches the report layer. SQLite and MCP do not depend on RTK. The hook adapter normalizes a small set of known RTK tool names in memory and keeps the existing invocation key. It does not execute or parse shell commands. Compact development reports skip live Git analysis.
+
+Development reports read project-scoped hook aggregates and stream retained checkpoint rows in one SQLite read transaction. The history layer keeps a bounded set of pair details while counting all eligible pairs. The CLI attaches a separate current Git count after the transaction. Terminal, Markdown, JSON and MCP share the resulting portable report. No new tables or background collectors are required.
+
+The CLI handles explicit `init` requests separately from child execution. It merges the client configuration locally and persists a sibling temporary file. The stdio MCP server remains read-only. CLI and MCP compact sessions share the same report projection, and compact command output uses the existing runner measurements.
+
 In 0.6.1 both command paths join workers before passing the owned child to `whatdid_runner::finish` for the last probe and reap. Watch mode uses the root reading from the same process scan as the tree and checks its birth token against the attachment scan. Windows reads key records from a separately owned console input handle. Unix reads noncanonical input without waiting for a line and sleeps on empty reads. Rendering releases the state lock before writing to stderr.
 
 Snapshots compare native strings assembled from directory entry names. Only diff capture sorts each directory before reading, because traversal order determines which text fits the budget. Both event polling and command snapshots construct the same scope. Event retention bounds the final log, not the transient scan or detected batch.
@@ -24,7 +30,7 @@ Resource Analysis, Filesystem Impact and Execution Timeline produce portable evi
 
 ## Local SQLite history
 
-`whatdid-core::history` defines portable history record, query, comparison, trend, stats and retention types with zero storage dependencies. `whatdid-history` owns the bundled SQLite database (`rusqlite` with `bundled`, `WAL`, `busy_timeout = 5000`, `secure_delete = ON`, `PRAGMA user_version = 1`). Big counters (`elapsed_ns`, `io_elapsed_ns`, `files_delta_bytes`) are stored as exact decimal strings so `u128`/`i128` never truncate. Arguments, environment variables, working directories, file paths, hashes and diffs are excluded by schema design. `whatdid-report::history` owns both width-adaptive terminal tables/sparklines and JSON serialization. `whatdid-cli::history` handles CLI option dispatch and default platform database paths.
+`whatdid-core::history` defines portable records and metrics. `whatdid-history` owns bundled SQLite, WAL, secure deletion and schema 2. Large counters use exact decimal strings. Writable opens add tool events and checkpoints to version 1 databases. MCP opens history read-only and never migrates it. The CLI hashes project and client identifiers before storage. Paired callbacks update one row by project, conversation and invocation. Hook intervals stay separate from sampled process measurements. Checkpoints link normal run IDs to compact Git counts in one transaction. Deleting a run removes its checkpoint. Arguments, environment, raw paths, content hashes and diffs are excluded. `whatdid-report` renders the timeline and resource reports.
 
 ## Live TUI and observer sessions
 

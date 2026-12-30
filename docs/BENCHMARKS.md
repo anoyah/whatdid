@@ -1,5 +1,21 @@
 # Performance goals
 
+## Compact development report
+
+One macOS 1.4.0 release check compared two explicit `rtk git status --short` measurements with RTK 1.4.0. For that baseline, `track report --baseline 1 --json` wrote 1,530 bytes and `--ai` wrote 221 bytes including newlines. Neither included the optional project-wide gain field. These are stdout sizes, independent of RTK's token estimates.
+
+## Development report coverage
+
+An in-memory regression test aggregates 101 tool calls and 102 checkpoint runs in one project. It checks that all 101 comparisons contribute to the counts while only 20 pairs are returned in detail. This is a coverage test, not a throughput measurement. Report generation and the current Git scan occur outside the recorded command timers.
+
+## Paired measurement scope
+
+`track before` and `track after` each measure one invocation. Git snapshots and checkpoint writes are outside the runner timer. A local macOS release smoke test of two consecutive `git status --short` runs on the same unchanged temporary tree measured 67.38 ms and 39.84 ms. This illustrates run-to-run variation without an edit. Control warmup and cache state and use repeated benchmarks for performance claims. Hook intervals include client behavior and should not be compared with runner timings.
+
+## Compact session output (local 1.4.0 release build)
+
+On macOS with 32 changed files, `whatdid --session --json | wc -c` measured 9,599 bytes and `whatdid --session --ai | wc -c` measured 161 bytes including the newline. This measures stdout size for one working tree. Token counts depend on the model.
+
 ## 1.0.0 release measurements
 
 Apple Silicon macOS (arm64), Rust 1.100.1, stripped release profile (`lto = "thin"`, `strip = true`, bundled SQLite 3). Binary size: **4,705,232 bytes** (~4.49 MiB, zero runtime network or external SQLite library dependencies).
@@ -22,7 +38,7 @@ Apple Silicon macOS (arm64), `target/release/whatdid` (warm cache):
 | 20-level deep tree (200 files, `--files --root`, end-to-end) | 5 | 10.414 ms | 11.295 ms | 11.317 ms | 11.823 ms max | N/A (external timer) |
 | Write-heavy `dd` (16 MiB sequential write, `--bench`) | 3 | 23.44 ms | 36.85 ms | 53.77 ms | 94.61 ms P95 / 101.03 ms max | 2.17 MiB |
 
-Note: `--bench` does not run `--files` snapshots inside each iteration; the deep-tree row was timed externally around `whatdid --files --root`.
+Note: As of 1.1.0, `--bench` did not run `--files` snapshots inside each iteration, so the deep-tree row above was timed externally around `whatdid --files --root`. Starting in 1.4.0, `--bench --files` snapshots each measured iteration directly.
 
 ### 1.2.0 optional `history` feature size comparison
 

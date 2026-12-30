@@ -40,11 +40,31 @@ whatdid --schema report > report.schema.json
 whatdid --completions zsh > _whatdid
 ```
 
+基准测试期间按 Ctrl+C 可停止后续轮次。测试中断后以状态码 130 退出，不输出未完成的统计结果。
+
 Homebrew、Scoop、crates.io 与 GitHub Releases 分发模板详见 [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)。
 
 ## AI 会话摘要与只读 MCP
 
+[RTK 集成](docs/AI.md#optional-rtk-integration)可选。运行 `whatdid track rtk` 检查本机注册情况。用 `whatdid track report SESSION --ai` 生成精简 JSON，加上 `--rtk` 可附带整个项目累计的 Token 节省估算。常规运行和 Hook 不会自动调用 RTK。
+
+按会话或基线生成 [AI 开发报告](docs/AI.md#ai-development-reports)，分别汇总 Git 快照、工具调用、实测资源消耗和性能变化。用 `track list` 返回的会话标识替换 SESSION，或用 `track before` 返回的编号替换 RUN_ID。
+
 ```sh
+whatdid track report SESSION
+whatdid track report SESSION --markdown > ../task.md
+whatdid track report --baseline RUN_ID --json
+```
+
+在项目根目录运行 `whatdid track install codex` 或 `whatdid track install antigravity`，在客户端审查并启用 Hook 后，可用 `whatdid track list` 和 `whatdid track show SESSION` 查看会话与命令记录。若要实测性能，修改代码前运行 `whatdid track before -- cargo test`，修改后运行 `whatdid track after RUN_ID -- cargo test`。Hook 时间间隔可能包含审批等待。
+
+在任意目录运行 `whatdid track list --all`，可查看本地历史库中所有项目仍保留的 AI 会话。`project` 字段是项目路径的哈希值。查看详情或生成报告仍需回到对应项目根目录。
+
+在目标仓库执行 `whatdid init codex` 或 `whatdid init antigravity`，然后重新加载 MCP。配置会固定到该目录，详见[接入与观测范围](docs/AI.md)。
+
+```sh
+whatdid --ai --all -- cargo test
+whatdid --session --ai
 whatdid --session
 whatdid --session --json
 whatdid --mcp --root .
@@ -89,6 +109,8 @@ whatdid --json --html run.html -- cargo test > report.json
 
 ## 查看进程树与执行时间轴
 
+窗口宽度允许时，进程树上方会标明时间轴起点、终点和时长列（Span）。窄屏优先保留 PID，方便区分同名进程。
+
 ```sh
 whatdid --processes -- cargo build
 whatdid --json --processes -- cargo test
@@ -100,6 +122,8 @@ whatdid --all -- npm install
 每条横线共用同一时间刻度，`~` 表示估算时长。采样可能漏掉短命进程，进程离开观察范围也不代表已经退出。命令结束后停止观察。树级 RSS 是各采样时刻驻留内存之和的最大值，共享页可能重复计算。Linux 不累加可能包含后代用量的 I/O 计数。详见[时间轴示例](README.md#which-processes-ran-together)与[统计口径](docs/CLI.md#execution-timeline)。
 
 ## 查看文件变化
+
+宽屏会展开新增、修改、删除和净变化量（net）。长路径优先省略中间目录，保留文件名。
 
 ```sh
 whatdid --files -- cargo build
@@ -113,6 +137,8 @@ whatdid --json --files -- npm install
 报告中的 `+`、`~`、`-` 分别表示新增、修改、删除。空间变化按文件逻辑字节计算。大目录在终端折叠，JSON 保留完整变化清单。快照无法判断改动来源，也可能漏掉执行期间创建后又删除的文件。分享报告前请检查路径、哈希和差异中的敏感信息。详见[范围和限制](docs/CLI.md#filesystem-impact)。
 
 ## 如何阅读资源报告
+
+摘要会根据终端宽度自动排列。趋势图旁的 `max` 表示直接启动进程在保留样本中的最大值。RSS 采样最大值可能与操作系统报告的 Peak RSS 不同。
 
 单个 CPU 核心满载为 100%，多线程可以超过 100%。趋势图从左到右显示直接启动进程的 CPU、驻留内存、读写速率。默认从 100 ms 间隔开始，长任务自动降低采样频率。短命令样本不足时不绘图。`--low-overhead` 跳过周期采样和 I/O 探测，保留最终资源统计。
 

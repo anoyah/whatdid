@@ -45,11 +45,31 @@ whatdid --schema report > report.schema.json
 whatdid --completions zsh > _whatdid
 ```
 
+Press Ctrl+C during a benchmark to stop further iterations. Interrupted benchmarks exit with code 130 and omit partial statistics.
+
 Distribution templates for Homebrew, Scoop, crates.io and GitHub Releases are documented in [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 ## AI session summaries and read-only MCP
 
+[RTK integration](docs/AI.md#optional-rtk-integration) is optional. Check local registration with `whatdid track rtk`. Use `whatdid track report SESSION --ai` for compact JSON and add `--rtk` to include project-wide token savings estimates. Normal runs and hooks never invoke RTK automatically.
+
+Generate an [AI development report](docs/AI.md#ai-development-reports) for a conversation or a measured baseline. Reports separate Git snapshots, tool calls, measured resources and performance changes.
+
 ```sh
+whatdid track report SESSION
+whatdid track report SESSION --markdown > ../task.md
+whatdid track report --baseline RUN_ID --json
+```
+
+For automatic command tracking, run `whatdid track install codex` or `whatdid track install antigravity` at the project root and review the hooks in your client. Inspect conversations with `whatdid track list` and `whatdid track show SESSION`. For measured comparisons, run `whatdid track before -- cargo test`, edit the code, then `whatdid track after RUN_ID -- cargo test`. Hook intervals can include approval time.
+
+Run `whatdid track list --all` from any directory to list all retained AI sessions by project hash. Run `show` and `report` from the original project root.
+
+Run `whatdid init codex` or `whatdid init antigravity` in the target repository, then reload MCP. See [setup and scope](docs/AI.md).
+
+```sh
+whatdid --ai --all -- cargo test
+whatdid --session --ai
 whatdid --session
 whatdid --session --json
 whatdid --mcp --root .
@@ -103,6 +123,7 @@ An excerpt from the first command on macOS shows two overlapping branches.
 
 ```text
 Processes  5 observed  /  4 concurrent (sampled)
+Process [PID]                      0                        964.54 ms       Span
 bash [75941]                       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  964.54 ms
 ├─ sleep [75942]                   ···━━━━━━━━━━━━━·················· ~338.60 ms
 └─ bash [75943]                    ···━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ~867.83 ms
@@ -121,7 +142,7 @@ whatdid --diff --root src --exclude '*.generated.rs' -- cargo fmt
 whatdid --json --files -- npm install
 ```
 
-File observation is opt-in. The default root is the current directory. The three modes compare metadata, BLAKE3 hashes or hashes with bounded text patches. Nested .gitignore rules apply by default. The terminal folds large groups and JSON lists every observed change.
+File observation is opt-in. The default root is the current directory. The three modes compare metadata, BLAKE3 hashes or hashes with bounded text patches. Nested .gitignore rules apply by default. The terminal folds large groups and shortens long paths in the middle to keep filenames visible. JSON lists every observed change.
 
 ```text
 Files  .  ·  +7  ~1  -1  ·  +1 B
@@ -147,7 +168,9 @@ Read/s   █▁▁▁▁▁▁▁▁▁▁▁
 Write/s  █▁█▁▁█▁█▁▁█▁
 ```
 
-One busy CPU core is 100%. Charts sample the directly launched process. Very short commands may finish before a chart is available. I/O counters depend on OS accounting and caching. Windows includes non-disk transfers. See [measurement scope](docs/CLI.md#resource-measurements). Use `--low-overhead` to skip periodic sampling and I/O probes.
+The summary adapts to terminal width. Each chart's `max` is the largest retained sample for the directly launched process. Sampled RSS can differ from the OS-reported Peak RSS.
+
+One busy CPU core is 100%. Very short commands may finish before a chart is available. I/O counters depend on OS accounting and caching. Windows includes non-disk transfers. See [measurement scope](docs/CLI.md#resource-measurements). Use `--low-overhead` to skip periodic sampling and I/O probes.
 
 See [platform limits](docs/STATUS.md), [development](CONTRIBUTING.md) and [security](SECURITY.md).
 

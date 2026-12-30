@@ -1,5 +1,17 @@
 # Command line
 
+`whatdid track list [--all]` prints a JSON array, newest activity first. The default lists up to 50 sessions for the current directory. `--all` lists every retained session in the selected history database and adds the project hash as `project` to each row.
+
+`whatdid track report (SESSION | --baseline RUN_ID) [--json | --markdown | --ai] [--rtk]` prints an AI development report to stdout. Run from the original project root with a history-enabled build. See [coverage and interpretation](AI.md#ai-development-reports).
+
+`whatdid track rtk` reports optional RTK discovery and hook declarations in JSON. Only an explicit `--rtk` on a report requests [project-wide savings](AI.md#optional-rtk-integration).
+
+With the history feature, `whatdid track install <codex|antigravity>` enables project hooks. Use `whatdid track list` and `whatdid track show SESSION` to inspect observed command calls. Run `whatdid track before [--session SESSION] -- PROGRAM [ARG...]`, edit, then `whatdid track after RUN_ID -- PROGRAM [ARG...]` from the same directory. See [tracking scope and retention](AI.md). Use `whatdid -- track ...` to wrap an executable named track.
+
+`whatdid init <codex|antigravity> [--root DIR] [--config PATH]` registers a local MCP server. The leading word `init` is reserved. Use `whatdid -- init ...` to execute a program named init.
+
+`whatdid --ai [--all] -- PROGRAM [ARG...]` and `whatdid --session --ai` emit [compact JSON](AI.md). Child streams go to stderr. This separate format leaves `--json` unchanged.
+
 `whatdid [--ascii] [--json] [--html PATH] [--live] [--low-overhead | --processes | --all] [FILE_OPTIONS] [--] PROGRAM [ARG...]`
 
 `whatdid --watch [--pid PID] [--files | --root DIR] [--exclude GLOB] [--no-gitignore] [--ascii] [--json] [--html PATH]`
@@ -28,6 +40,8 @@ Wall time includes process launch and waiting. User and System are CPU durations
 On Unix the child shares the foreground group. Terminal Ctrl+C reaches the group and the wrapper waits for the child. Directed INT, TERM, HUP and QUIT signals are relayed to the direct child while waiting. Windows relies on shared console delivery of Ctrl+C and Ctrl+Break. A child may handle or ignore an interrupt.
 
 ## Benchmarking, Markdown, schemas and completions
+
+Use `--runs N` for the measured iteration count. Ctrl+C during warmup or measurement stops further iterations after the current child exits. The wrapper returns 130 without emitting a partial benchmark report. Ordinary nonzero child exits during measurement still count as failed samples.
 
 ```sh
 whatdid --bench --runs 10 --warmup 2 -- cargo build --release
@@ -144,6 +158,8 @@ Command arguments and environment variables are omitted. Review child file paths
 
 ## Execution Timeline
 
+The terminal separates the process tree from resource totals with a blank line. When space permits, the axis runs from zero to elapsed wall time. The Span column uses `~` for estimated child durations. Compact rows shorten names to preserve PIDs.
+
 Use `--processes` for process discovery and `--all` for process discovery plus file observation. File mode defaults to metadata and can be upgraded by --hash or --diff. Either process option conflicts with --low-overhead and returns usage status 2 if combined. Default reports retain the original resource scope and omit the processes field.
 
 ```sh
@@ -174,6 +190,8 @@ Per-span cpu_ns, peak_rss_bytes, read_bytes and write_bytes are observed counter
 
 ## Filesystem Impact
 
+Wide terminals label added, modified and deleted counts and the net change in logical bytes. Narrow terminals use `+`, `~` and `-`. Long paths may omit middle components. Use JSON for unabridged paths.
+
 Without file options, whatdid performs no directory scans and omits the JSON files field. Any option in this table enables observation. Options must precede PROGRAM.
 
 | Option | Behavior |
@@ -196,6 +214,8 @@ The optional JSON files object includes root, mode, gitignore, exclusions (patte
 Snapshots observe state at two times. They cannot establish authorship, see transient changes or distinguish renames from deletion plus addition. Concurrent edits and redirection can affect results. Avoid sensitive roots. A deleted file's old contents can appear in a patch.
 
 ## Resource measurements
+
+The terminal summary fits up to four metric columns. At 42 columns or wider, trend rows show `max` for the retained samples of the direct process. CPU uses a scale of at least 100%, while RSS and transfer rates scale independently. A sampled RSS maximum can differ from the OS-reported Peak RSS. Narrower windows omit the annotations before dropping charts below 12 columns.
 
 `resources.average_cpu_percent` is 100 times final user plus system CPU time divided by wall time. One fully busy core is 100%. The average follows final OS accounting, which can include waited descendants on Unix. Periodic probes target the direct command. A compiler launched by a build tool can therefore be absent from the charts.
 
