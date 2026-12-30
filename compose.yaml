@@ -1,0 +1,40 @@
+services:
+  check:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    working_dir: /workspace
+    environment:
+      CARGO_TARGET_DIR: /cargo-target
+      CARGO_HOME: /cargo-home
+    volumes:
+      - .:/workspace:ro
+      - whatdid-cargo:/cargo-home
+      - whatdid-target:/cargo-target
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        cargo fmt --all -- --check
+        cargo clippy --workspace --all-targets -- -D warnings
+        cargo test --workspace
+
+  styles:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.test
+    working_dir: /workspace
+    environment:
+      CARGO_TARGET_DIR: /cargo-target
+      CARGO_HOME: /cargo-home
+    volumes:
+      - .:/workspace:ro
+      - ./target/docker-styles:/artifacts
+      - whatdid-cargo:/cargo-home
+      - whatdid-target:/cargo-target
+    command: ["python3", "docker/style-matrix.py"]
+
+volumes:
+  whatdid-cargo:
+  whatdid-target:
