@@ -65,6 +65,37 @@ fn json_outputs_conform_to_required_schema_keys() {
     assert_eq!(bench_out.status.code(), Some(0));
     let bench: Value = serde_json::from_slice(&bench_out.stdout).unwrap();
     assert_required_keys(&bench, &bench_schema, "BenchmarkReport");
+    assert!(bench.get("files_delta_bytes").is_none());
+
+    // 2b. Benchmark schema with --files
+    let bench_dir = tempfile::tempdir().unwrap();
+    let bench_files_out = bin()
+        .args([
+            "--bench",
+            "--runs",
+            "2",
+            "--warmup",
+            "0",
+            "--files",
+            "--root",
+            bench_dir.path().to_str().unwrap(),
+            "--json",
+            "--",
+            "sh",
+            "-c",
+            "exit 0",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(bench_files_out.status.code(), Some(0));
+    let bench_files: Value = serde_json::from_slice(&bench_files_out.stdout).unwrap();
+    assert_required_keys(&bench_files, &bench_schema, "BenchmarkReport(--files)");
+    assert!(bench_files.get("files_delta_bytes").is_some());
+    assert_required_keys(
+        &bench_files["samples"][0]["files"],
+        &bench_schema["properties"]["samples"]["items"]["properties"]["files"],
+        "BenchmarkReport.samples[0].files",
+    );
 
     // 3. History schema
     #[cfg(feature = "history")]

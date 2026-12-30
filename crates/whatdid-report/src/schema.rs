@@ -67,6 +67,7 @@ pub const BENCHMARK_SCHEMA: &str = r##"{
     "wall_ns": { "$ref": "#/$defs/stats_or_null" },
     "cpu_total_ns": { "$ref": "#/$defs/stats_or_null" },
     "peak_memory_bytes": { "$ref": "#/$defs/stats_or_null" },
+    "files_delta_bytes": { "$ref": "#/$defs/stats_or_null" },
     "samples": {
       "type": "array",
       "items": {
@@ -80,7 +81,18 @@ pub const BENCHMARK_SCHEMA: &str = r##"{
           "user_cpu_ns": { "type": ["integer", "null"] },
           "system_cpu_ns": { "type": ["integer", "null"] },
           "peak_memory_bytes": { "type": ["integer", "null"] },
-          "average_cpu_percent": { "type": ["number", "null"] }
+          "average_cpu_percent": { "type": ["number", "null"] },
+          "files": {
+            "type": "object",
+            "required": ["added", "modified", "deleted", "delta_bytes", "scan_errors"],
+            "properties": {
+              "added": { "type": "integer", "minimum": 0 },
+              "modified": { "type": "integer", "minimum": 0 },
+              "deleted": { "type": "integer", "minimum": 0 },
+              "delta_bytes": { "type": "integer" },
+              "scan_errors": { "type": "integer", "minimum": 0 }
+            }
+          }
         }
       }
     },
